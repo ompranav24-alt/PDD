@@ -1,0 +1,173 @@
+name: Backend Security Review & DevSecOps Audit
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "PCOSenseAI-Backend/**"
+      - "pcos-web/**"
+      - "security-audit/**"
+      - ".github/workflows/security-review.yml"
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      fail_on_critical:
+        description: "Fail pipeline when Critical vulnerabilities are detected"
+        required: false
+        default: "true"
+      load_duration_sec:
+        description: "Baseline load test duration in seconds"
+        required: false
+        default: "60"
+
+permissions:
+  contents: read
+  pull-requests: read
+  security-events: write
+
+jobs:
+  security-review:
+    name: SAST, SCA, Secret Scan, API Tests & Performance Audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: PCOSenseAI-Backend/requirements.txt
+
+      - name: Detect Backend Framework Automatically
+        id: detect
+        run: |
+          python - << 'EOF'
+          import json
+          import os
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, "security-audit")
+          from discover_backend import detect_stack
+          stack = detect_stack(Path("."))
+          print(json.dumps(stack, indent=2))
+          fw = stack.get("primary_backend", {}).get("framework", "Unknown")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write(f"framework={fw}\n")
+          EOF
+        shell: bash
+
+      - name: Install Backend, Audit, and SAST Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r PCOSenseAI-Backend/requirements.txt pytest httpx openpyxl semgrep pip-audit
+
+      # Step 2: Semgrep SAST
+      - name: Run Semgrep SAST Scan
+        continue-on-error: true
+        run: |
+          semgrep scan --config p/python --config p/owasp-top-ten --json --output semgrep-results.json PCOSenseAI-Backend || true
+          ls -lh semgrep-results.json || true
+
+      # Step 3: Trivy Filesystem & Dependency Scan
+      - name: Run Trivy Vulnerability Scan
+        uses: aquasecurity/trivy-action@0.28.0
+        continue-on-error: true
+        with:
+          scan-type: fs
+          scan-ref: PCOSenseAI-Backend
+          format: json
+          output: trivy-results.json
+          severity: CRITICAL,HIGH,MEDIUM,LOW
+
+      # Step 4: Gitleaks Secret Detection
+      - name: Run Gitleaks Secret Scan
+        uses: gitleaks/gitleaks-action@v2
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
+
+      # Step 5: Dependency Review (PRs) + pip-audit
+      - name: GitHub Dependency Review (Pull Requests)
+        if: github.event_name == 'pull_request'
+        uses: actions/dependency-review-action@v4
+        continue-on-error: true
+
+      - name: Run Python Dependency Audit (pip-audit)
+        continue-on-error: true
+        run: |
+          pip-audit -r PCOSenseAI-Backend/requirements.txt --format json --output pip-audit-results.json || true
+
+      # Step 6 & 7: Run Non-Destructive Unit & API Security Tests
+      - name: Run Unit and Non-Destructive API Security Tests
+        run: |
+          pytest PCOSenseAI-Backend/tests/test_security_and_api.py -v
+
+      # Step 8: Run Performance Baseline Load Test
+      - name: Run Baseline Load Test (100 Virtual Users)
+        run: |
+          set -e
+          pushd PCOSenseAI-Backend > /dev/null
+          uvicorn app.main:app --host 127.0.0.1 --port 8000 --log-level warning &
+          SERVER_PID=$!
+          popd > /dev/null
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/ > /dev/null; then
+              break
+            fi
+            sleep 1
+          done
+
+          python PCOSenseAI-Backend/tests/load_test.py \
+            --url http://127.0.0.1:8000 \
+            --users 100 \
+            --duration "${{ github.event.inputs.load_duration_sec || '60' }}" \
+            --json-out load-test-ci.json
+
+      # Step 9 & 12: Generate Reports & Gate Only on Critical Vulnerabilities
+      - name: Generate Audit Reports & Check Critical Gate
+        run: |
+          FAIL_FLAG=""
+          if [ "${{ github.event.inputs.fail_on_critical || 'true' }}" = "true" ]; then
+            FAIL_FLAG="--fail-on-critical"
+          fi
+          python security-audit/generate_audit_reports.py \
+            --semgrep-json semgrep-results.json \
+            --trivy-json trivy-results.json \
+            $FAIL_FLAG
+
+      # Step 10: Always Upload Vulnerability Test Results Artifacts
+      - name: Upload Vulnerability Test Results Artifacts
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: vulnerability-test-results
+          path: |
+            Vulnerability Test Results/
+            semgrep-results.json
+            trivy-results.json
+            pip-audit-results.json
+            load-test-ci.json
+          retention-days: 30
+          if-no-files-found: warn
+
+      # Step 11: Publish GitHub Actions Summary
+      - name: Publish Security Review Summary
+        if: always()
+        run: |
+          if [ -f "Vulnerability Test Results/executive-summary.md" ]; then
+            cat "Vulnerability Test Results/executive-summary.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ -f "Vulnerability Test Results/performance-report.md" ]; then
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            cat "Vulnerability Test Results/performance-report.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
