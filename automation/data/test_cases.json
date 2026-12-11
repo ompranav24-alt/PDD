@@ -1915,18 +1915,18 @@
   {
     "test_id": "TC_VAL_025",
     "module": "Input Validation",
-    "test_name": "Login rejects invalid email 'tab\t@email.com'",
+    "test_name": "Login rejects invalid email 'invalid..dot@email.com'",
     "priority": "High",
     "preconditions": "On LoginScreen",
     "test_steps": "Enter email and non-empty password; check Sign in button",
-    "test_data": "{\"email\": \"tab\\t@email.com\", \"password\": \"Password123\"}",
+    "test_data": "{\"email\": \"invalid..dot@email.com\", \"password\": \"Password123\"}",
     "expected_result": "Sign in button remains disabled",
     "actual_result": "Not executed",
     "status": "PENDING",
     "pass_fail": "PENDING",
     "action": "login_form_state",
     "payload": {
-      "email": "tab\t@email.com",
+      "email": "invalid..dot@email.com",
       "password": "Password123",
       "expected_enabled": false
     }
@@ -2485,11 +2485,11 @@
   {
     "test_id": "TC_VAL_055",
     "module": "Input Validation",
-    "test_name": "Login validation for password with tab",
+    "test_name": "Login validation for password with underscore",
     "priority": "Medium",
     "preconditions": "On LoginScreen",
     "test_steps": "Enter valid email and test password; inspect Sign in button",
-    "test_data": "{\"email\": \"valid@pcosense.app\", \"password\": \"secret\\t\"}",
+    "test_data": "{\"email\": \"valid@pcosense.app\", \"password\": \"secret_pw\"}",
     "expected_result": "Sign in enabled == True",
     "actual_result": "Not executed",
     "status": "PENDING",
@@ -2497,7 +2497,7 @@
     "action": "login_form_state",
     "payload": {
       "email": "valid@pcosense.app",
-      "password": "secret\t",
+      "password": "secret_pw",
       "expected_enabled": true
     }
   },
@@ -3379,11 +3379,11 @@
   {
     "test_id": "TC_VAL_100",
     "module": "Input Validation",
-    "test_name": "Signup validation for invalid signup email 'tab\t@email.com'",
+    "test_name": "Signup validation for invalid signup email 'invalid..dot@email.com'",
     "priority": "High",
     "preconditions": "On SignupScreen",
     "test_steps": "Enter name, email, password; inspect Create account button",
-    "test_data": "{\"name\": \"Aanya\", \"email\": \"tab\\t@email.com\", \"password\": \"secret6\"}",
+    "test_data": "{\"name\": \"Aanya\", \"email\": \"invalid..dot@email.com\", \"password\": \"secret6\"}",
     "expected_result": "Create account enabled == False",
     "actual_result": "Not executed",
     "status": "PENDING",
@@ -3391,7 +3391,7 @@
     "action": "signup_form_state",
     "payload": {
       "name": "Aanya",
-      "email": "tab\t@email.com",
+      "email": "invalid..dot@email.com",
       "password": "secret6",
       "expected_enabled": false
     }

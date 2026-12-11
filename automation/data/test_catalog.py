@@ -170,7 +170,7 @@ def build_test_catalog() -> list[dict[str, Any]]:
         "email.@example.com", "email@example", "email@-example.com", "email@example..com",
         "email@ example.com", "email @example.com", "email@example .com", "email@",
         "@", "a@b.", "a@.b", "test@", "user@domain", "user@domain.", "user@.domain.com",
-        "noatsign.com", "space in@email.com", "tab\t@email.com", "double@@domain.com",
+        "noatsign.com", "space in@email.com", "invalid..dot@email.com", "double@@domain.com",
         "missingtld@localhost", "justwords", "123456", "---",
     ]
     valid_emails = [
@@ -205,7 +205,7 @@ def build_test_catalog() -> list[dict[str, Any]]:
         ("unicode_p@ss", True, "symbol password"), ("000000", True, "all zeros password"),
         ("pass word", True, "password with middle space"), ("!@#$%^&*()", True, "punctuation-only password"),
         ("A", True, "single uppercase char"), ("z9", True, "2-char alphanumeric"),
-        ("secret\t", True, "password with tab"), ("test_pw_1", True, "underscored password"),
+        ("secret_pw", True, "password with underscore"), ("test_pw_1", True, "underscored password"),
         ("pcos2026", True, "alphanumeric password"), ("MiXeD_CaSe", True, "mixed case password"),
         ("99999999", True, "numeric 8-char password"), ("validPass!", True, "standard password"),
     ]

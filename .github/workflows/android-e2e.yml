@@ -45,18 +45,18 @@ jobs:
     steps:
       # Stage 1: Checkout Repository
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       # Stage 2: Setup Java
       - name: Setup Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
 
       # Setup Node.js for Expo/React Native & Appium
       - name: Setup Node.js 20
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: "20"
 
@@ -70,9 +70,18 @@ jobs:
             PCOSenseAI-Backend/requirements.txt
             automation/requirements.txt
 
-      # Stage 3: Setup Android SDK
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      # Stage 3: Configure Android SDK (using preinstalled runner SDK + sdkmanager)
+      - name: Setup Android SDK & Accept Licenses
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          SDKMANAGER=$(command -v sdkmanager || find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1)
+          echo "Using sdkmanager: $SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" "platforms;android-34" "build-tools;34.0.0"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/emulator" >> "$GITHUB_PATH"
 
       # Stage 4: Install Dependencies (Android / Expo + Backend + Automation)
       - name: Install Android, Backend, and Appium Python Dependencies
@@ -114,7 +123,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
-          target: google_apis
+          target: default
           arch: x86_64
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
@@ -179,7 +188,7 @@ jobs:
       # Stage 18: Always Upload Artifacts (30-Day Retention)
       - name: Upload Test Reports, Excel, HTML, Screenshots & Logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: android-e2e-test-results
           path: Test Results/
@@ -194,5 +203,5 @@ jobs:
             cat "Test Results/Summary/summary.md" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "# Android Appium E2E Execution Summary" >> "$GITHUB_STEP_SUMMARY"
-            echo "Workflow failed before summary generation. Check logs artifact for details." >> "$GITHUB_STEP_SUMMARY"
+            echo "Workflow failed before summary generation. Check workflow logs for details." >> "$GITHUB_STEP_SUMMARY"
           fi

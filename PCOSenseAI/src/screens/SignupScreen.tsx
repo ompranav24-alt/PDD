@@ -184,6 +184,7 @@ export function SignupScreen() {
               disabled={loading || !isFormValid}
               activeOpacity={0.85}
               accessibilityLabel="signup-submit-button"
+              accessibilityState={{ disabled: loading || !isFormValid }}
               style={[styles.submitBtn, (loading || !isFormValid) && { opacity: 0.5 }]}
             >
               <LinearGradient
@@ -212,16 +213,17 @@ export function SignupScreen() {
         {/* Footer Navigation */}
         <Reveal delay={0.25}>
           <View style={styles.footer}>
-            <Text style={styles.footerText}>
-              Already have an account?{' '}
-              <Text
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' }}>
+              <Text style={styles.footerText}>Already have an account? </Text>
+              <TouchableOpacity
                 onPress={() => setCurrentScreen('Login')}
                 accessibilityLabel="signup-signin-link"
-                style={styles.footerLink}
+                accessibilityRole="button"
+                activeOpacity={0.7}
               >
-                Sign in
-              </Text>
-            </Text>
+                <Text style={[styles.footerText, styles.footerLink]}>Sign in</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </Reveal>
       </ScrollView>

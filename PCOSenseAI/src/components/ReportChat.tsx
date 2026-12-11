@@ -248,6 +248,7 @@ export function ReportChat({ report }: ReportChatProps) {
                 disabled={loading || !input.trim()}
                 style={[styles.sendBtn, { opacity: loading || !input.trim() ? 0.4 : 1 }]}
                 accessibilityLabel="Send"
+                accessibilityState={{ disabled: loading || !input.trim() }}
               >
                 <Send color={Colors.primaryForeground} size={16} />
               </TouchableOpacity>

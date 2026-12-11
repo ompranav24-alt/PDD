@@ -176,6 +176,7 @@ export function LoginScreen() {
               disabled={loading || !isFormValid}
               activeOpacity={0.85}
               accessibilityLabel="login-submit-button"
+              accessibilityState={{ disabled: loading || !isFormValid }}
               style={[styles.submitBtn, (loading || !isFormValid) && { opacity: 0.5 }]}
             >
               <LinearGradient
@@ -224,16 +225,17 @@ export function LoginScreen() {
         {/* Footer Navigation */}
         <Reveal delay={0.3}>
           <View style={styles.footer}>
-            <Text style={styles.footerText}>
-              New to PCOSense?{' '}
-              <Text
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' }}>
+              <Text style={styles.footerText}>New to PCOSense? </Text>
+              <TouchableOpacity
                 onPress={() => setCurrentScreen('Signup')}
                 accessibilityLabel="login-create-account-link"
-                style={styles.footerLink}
+                accessibilityRole="button"
+                activeOpacity={0.7}
               >
-                Create an account
-              </Text>
-            </Text>
+                <Text style={[styles.footerText, styles.footerLink]}>Create an account</Text>
+              </TouchableOpacity>
+            </View>
             <Text style={styles.disclaimerText}>
               PCOSense supports — never replaces — your clinician. Always discuss results with a licensed provider.
             </Text>

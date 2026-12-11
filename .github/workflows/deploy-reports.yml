@@ -24,7 +24,7 @@ jobs:
 
     steps:
       - name: Checkout main repository for scripts
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           path: repo
 
@@ -50,10 +50,16 @@ jobs:
             TARGET_RUN_ID=$(gh run list --repo "${{ github.repository }}" --workflow "android-e2e.yml" --limit 1 --json databaseId --jq '.[0].databaseId')
           fi
           echo "Downloading artifact from run ID: $TARGET_RUN_ID"
-          gh run download "$TARGET_RUN_ID" --repo "${{ github.repository }}" --name "android-e2e-test-results" --dir downloaded-results
+          if gh run download "$TARGET_RUN_ID" --repo "${{ github.repository }}" --name "android-e2e-test-results" --dir downloaded-results; then
+            echo "HAS_RESULTS=true" >> "$GITHUB_ENV"
+          else
+            echo "No android-e2e-test-results artifact found for run $TARGET_RUN_ID."
+            echo "HAS_RESULTS=false" >> "$GITHUB_ENV"
+          fi
           echo "TARGET_BUILD_NUMBER=$TARGET_RUN_ID" >> "$GITHUB_ENV"
 
       - name: Checkout or initialize gh-pages branch
+        if: env.HAS_RESULTS == 'true'
         run: |
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -68,6 +74,7 @@ jobs:
 
       # Stage 19 & 20: Update Historical Reports & Prepare Latest Pages Bundle
       - name: Update Historical Archive & Generate Pages Site
+        if: env.HAS_RESULTS == 'true'
         run: |
           PYTHONPATH="$PWD/repo" python -m automation.runners.prepare_pages \
             --results-dir "$PWD/downloaded-results" \
@@ -75,6 +82,7 @@ jobs:
             --build-number "${{ github.event.workflow_run.run_number || env.TARGET_BUILD_NUMBER }}"
 
       - name: Push updated reports to gh-pages
+        if: env.HAS_RESULTS == 'true'
         run: |
           cd gh-pages-site
           git add -A
@@ -86,11 +94,17 @@ jobs:
           fi
 
       - name: Publish Live Report URL in Summary
+        if: always()
         run: |
-          OWNER="${{ github.repository_owner }}"
-          REPO="${{ github.event.repository.name }}"
-          URL="https://${OWNER}.github.io/${REPO}/reports/latest/execution-report.html"
-          echo "## GitHub Pages Report Published" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Latest Execution Report:** $URL" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Dashboard:** https://${OWNER}.github.io/${REPO}/reports/latest/dashboard.html" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Trends:** https://${OWNER}.github.io/${REPO}/reports/latest/trends.html" >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ env.HAS_RESULTS }}" = "true" ]; then
+            OWNER="${{ github.repository_owner }}"
+            REPO="${{ github.event.repository.name }}"
+            URL="https://${OWNER}.github.io/${REPO}/reports/latest/execution-report.html"
+            echo "## GitHub Pages Report Published" >> "$GITHUB_STEP_SUMMARY"
+            echo "- **Latest Execution Report:** $URL" >> "$GITHUB_STEP_SUMMARY"
+            echo "- **Dashboard:** https://${OWNER}.github.io/${REPO}/reports/latest/dashboard.html" >> "$GITHUB_STEP_SUMMARY"
+            echo "- **Trends:** https://${OWNER}.github.io/${REPO}/reports/latest/trends.html" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "## GitHub Pages Deployment Skipped" >> "$GITHUB_STEP_SUMMARY"
+            echo "No test results artifact was available from the triggering E2E run." >> "$GITHUB_STEP_SUMMARY"
+          fi

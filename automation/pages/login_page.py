@@ -60,4 +60,5 @@ class LoginPage(BasePage):
     def error_text(self, timeout: float = 5.0) -> str:
         banner = self.wait_for(AppiumBy.ACCESSIBILITY_ID, self.ERROR_BANNER, timeout=timeout)
         text_els = banner.find_elements(AppiumBy.CLASS_NAME, "android.widget.TextView")
-        return " ".join(el.text for el in text_els if el.text).strip()
+        joined = " ".join(el.text for el in text_els if el.text).strip()
+        return joined or (banner.text or "").strip()
