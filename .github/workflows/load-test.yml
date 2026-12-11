@@ -1,0 +1,103 @@
+name: Baseline Load Test
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "PCOSenseAI-Backend/**"
+      - ".github/workflows/load-test.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "PCOSenseAI-Backend/**"
+      - ".github/workflows/load-test.yml"
+  workflow_dispatch:
+    inputs:
+      virtual_users:
+        description: "Number of concurrent virtual users"
+        required: false
+        default: "100"
+      duration_seconds:
+        description: "Test duration in seconds"
+        required: false
+        default: "60"
+      think_time_seconds:
+        description: "Delay between requests per user in seconds"
+        required: false
+        default: "0"
+
+jobs:
+  baseline-load-test:
+    name: API Baseline Load Test (100 VUs / 60s)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: "PCOSenseAI-Backend/requirements.txt"
+
+      - name: Install backend and load-test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r PCOSenseAI-Backend/requirements.txt httpx
+
+      - name: Run baseline load test against FastAPI backend
+        env:
+          VIRTUAL_USERS: ${{ github.event.inputs.virtual_users || '100' }}
+          DURATION_SECONDS: ${{ github.event.inputs.duration_seconds || '60' }}
+          THINK_TIME_SECONDS: ${{ github.event.inputs.think_time_seconds || '0' }}
+        run: |
+          set -e
+          mkdir -p artifacts
+          pushd PCOSenseAI-Backend > /dev/null
+          uvicorn app.main:app --host 127.0.0.1 --port 8000 --log-level warning &
+          SERVER_PID=$!
+          popd > /dev/null
+
+          cleanup() {
+            kill "$SERVER_PID" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          echo "Waiting for PCOSense AI Backend on http://127.0.0.1:8000 ..."
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/ > /dev/null; then
+              echo "Backend is ready."
+              break
+            fi
+            sleep 1
+            if [ "$i" -eq 30 ]; then
+              echo "Backend failed to become ready within 30 seconds."
+              exit 1
+            fi
+          done
+
+          python PCOSenseAI-Backend/tests/load_test.py \
+            --url http://127.0.0.1:8000 \
+            --users "$VIRTUAL_USERS" \
+            --duration "$DURATION_SECONDS" \
+            --think-time "$THINK_TIME_SECONDS" \
+            --json-out artifacts/load-test-results.json \
+            --markdown-out artifacts/load-test-summary.md
+
+      - name: Publish summary to GitHub Actions
+        if: always()
+        run: |
+          if [ -f artifacts/load-test-summary.md ]; then
+            cat artifacts/load-test-summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload load test report artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: baseline-load-test-report
+          path: artifacts/
+          if-no-files-found: ignore
