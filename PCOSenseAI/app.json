@@ -1,0 +1,41 @@
+{
+  "expo": {
+    "name": "PCOSense",
+    "slug": "pcosense-ai",
+    "version": "1.0.0",
+    "sdkVersion": "54.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#2B1940",
+    "splash": {
+      "backgroundColor": "#2B1940"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.pcosense.mobile"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#2B1940",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "package": "com.pcosense.mobile",
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-font"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "862369de-2b17-45a6-8bd3-16fab410c430"
+      }
+    },
+    "owner": "akashkrish1010"
+  }
+}

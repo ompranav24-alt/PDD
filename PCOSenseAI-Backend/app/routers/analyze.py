@@ -1,0 +1,365 @@
+import os
+import json
+from fastapi import APIRouter, HTTPException, UploadFile, File
+from google import genai
+from google.genai import types
+from pydantic import ValidationError
+from app.schemas import LabDataUpload, AnalysisResponse, PatientInfo, ContributorItem, DiagnosticMetrics, ManagementArea
+from typing import List
+
+router = APIRouter(prefix="/api", tags=["Analysis"])
+
+@router.post("/analyze", response_model=AnalysisResponse)
+def analyze_lab_data(data: LabDataUpload):
+    try:
+        # 1. Metric calculations
+        lh_fsh_ratio = round(data.lh / data.fsh, 2)
+        homa_ir = round((data.fasting_insulin * data.fasting_glucose) / 450, 2)  # Clinical standard formula
+        
+        # 2. Risk Score calculation (weighted composite metrics)
+        # Max score: 100.
+        # - Androgens (Testosterone) weight: 30
+        androgen_contrib = min(30.0, max(0.0, (data.free_testosterone - 30) / 2))
+        
+        # - Metabolic (HOMA-IR) weight: 35
+        metabolic_contrib = min(35.0, max(0.0, (homa_ir - 1.0) * 12))
+        
+        # - Ovarian (LH:FSH Ratio) weight: 20
+        ratio_contrib = min(20.0, max(0.0, (lh_fsh_ratio - 1.0) * 10))
+        
+        # - Micronutrients (Vitamin D) weight: 10
+        vit_contrib = min(10.0, max(0.0, (30 - data.vitamin_d) * 0.7))
+        
+        # - Genomics weight: 5
+        genomic_contrib = 0.0
+        if data.has_fshr_mut:
+            genomic_contrib += 2.5
+        if data.has_ins_mut:
+            genomic_contrib += 2.5
+            
+        calculated_score = int(androgen_contrib + metabolic_contrib + ratio_contrib + vit_contrib + genomic_contrib)
+        calculated_score = max(5, min(95, calculated_score))  # Clamp between 5 and 95
+        
+        # 3. Determine Risk Tier
+        if calculated_score <= 25:
+            risk_tier = "Low Risk"
+        elif calculated_score <= 50:
+            risk_tier = "Moderate Risk"
+        elif calculated_score <= 75:
+            risk_tier = "High Risk"
+        else:
+            risk_tier = "Very High Risk"
+            
+        # 4. Phenotype Mapping logic based on diagnostic thresholds
+        has_ae = data.free_testosterone > 55.0  # Androgen Excess biochemical threshold
+        has_od = data.cycle_day > 35 or data.cycle_phase == "Luteal" or lh_fsh_ratio > 1.8  # Ovulatory Dysfunction indicator
+        has_pco = lh_fsh_ratio > 2.0 or data.has_fshr_mut  # Polycystic Ovarian morphology indicators
+        
+        if has_ae and has_od and has_pco:
+            phenotype = "Phenotype A (Classic)"
+        elif has_ae and has_od:
+            phenotype = "Phenotype B (Hyperandrogenic Anovulatory)"
+        elif has_ae and has_pco:
+            phenotype = "Phenotype C (Ovulatory)"
+        elif has_od and has_pco:
+            phenotype = "Phenotype D (Non-Hyperandrogenic)"
+        else:
+            if calculated_score > 40:
+                phenotype = "Phenotype D (Non-Hyperandrogenic)"  # Fallback for moderate risk
+            else:
+                phenotype = "No clinical phenotype detected"
+                
+        # 5. Build dynamic contributors list
+        contributors = []
+        
+        # Androgens
+        if data.free_testosterone > 55.0:
+            contributors.append(ContributorItem(
+                name="Androgens",
+                status="elevated",
+                value=f"{data.free_testosterone} pg/mL"
+            ))
+        else:
+            contributors.append(ContributorItem(
+                name="Androgens",
+                status="normal",
+                value=f"{data.free_testosterone} pg/mL"
+            ))
+            
+        # Insulin
+        if homa_ir > 1.9:
+            contributors.append(ContributorItem(
+                name="Insulin Resistance",
+                status="elevated",
+                value=f"HOMA-IR {homa_ir}"
+            ))
+        else:
+            contributors.append(ContributorItem(
+                name="Insulin Resistance",
+                status="optimal",
+                value=f"HOMA-IR {homa_ir}"
+            ))
+            
+        # LH:FSH Ratio
+        if lh_fsh_ratio > 2.0:
+            contributors.append(ContributorItem(
+                name="LH:FSH Ratio",
+                status="imbalanced",
+                value=f"Ratio {lh_fsh_ratio}"
+            ))
+        else:
+            contributors.append(ContributorItem(
+                name="LH:FSH Ratio",
+                status="balanced",
+                value=f"Ratio {lh_fsh_ratio}"
+            ))
+            
+        # Vitamin D
+        if data.vitamin_d < 20.0:
+            contributors.append(ContributorItem(
+                name="Vitamin D3",
+                status="deficient",
+                value=f"{data.vitamin_d} ng/mL"
+            ))
+        elif data.vitamin_d < 30.0:
+            contributors.append(ContributorItem(
+                name="Vitamin D3",
+                status="suboptimal",
+                value=f"{data.vitamin_d} ng/mL"
+            ))
+        else:
+            contributors.append(ContributorItem(
+                name="Vitamin D3",
+                status="optimal",
+                value=f"{data.vitamin_d} ng/mL"
+            ))
+            
+        # 6. Build dynamic management recommendations based on highest contributors
+        nutrition_items = ["Focus on high-fiber, low-GI foods to manage glycemic levels."]
+        activity_items = ["Prioritize steady-state cardiovascular training to balance hormone signals."]
+        lifestyle_items = ["Establish consistent circadian rhythms with solid sleep hygiene."]
+        
+        # Tailored nutrition
+        if homa_ir > 1.9:
+            nutrition_items = [
+                "Prioritize healthy fats and fibers; pair all carbohydrates with healthy proteins.",
+                "Inositol therapy (Myo-inositol + D-chiro 40:1 ratio) is highly supported to restore insulin sensitivity.",
+                "Incorporate cruciferous vegetables (broccoli, cauliflower) to support liver estrogen clearance."
+            ]
+        elif data.free_testosterone > 55.0:
+            nutrition_items = [
+                "Integrate Spearmint tea (2 cups daily) which has clinical evidence for anti-androgenic effects.",
+                "Add Zinc (30mg) and Pumpkin seeds to naturally modulate DHT and 5-alpha-reductase levels.",
+                "Minimize high-glycemic sugars that trigger spikes in ovarian androgen production."
+            ]
+            
+        # Tailored activity
+        if data.free_testosterone > 55.0:
+            activity_items = [
+                "Prioritize heavy, progressive resistance training to build metabolic muscle sinks.",
+                "Limit high-intensity HIIT sessions to under 20 minutes to prevent excess androgenic adrenal stress.",
+                "Integrate regular dynamic recovery walks to support androgen clearance."
+            ]
+        elif data.vitamin_d < 30.0:
+            activity_items = [
+                "Incorporate outdoor walks during peak daylight to support natural synthesis of calcitriol.",
+                "Incorporate moderate functional core training and flexibility practices.",
+                "Engage in strength circuits 3 times weekly to improve insulin storage targets."
+            ]
+            
+        # Tailored lifestyle
+        if homa_ir > 1.9:
+            lifestyle_items = [
+                "Implement consistent 12-hour overnight fasting boundaries to restore liver insulin sensitivity.",
+                "Track fasting glucose levels twice weekly to map circadian metabolic stability.",
+                "Secure 7.5 to 8.5 hours of sleep to avoid severe morning cortisol-induced insulin crashes."
+            ]
+        elif data.vitamin_d < 20.0:
+            lifestyle_items = [
+                "Supplement with 2,000 to 5,000 IU of Vitamin D3 with Vitamin K2 for enhanced calcium mapping.",
+                "Engage in cold therapy and deep breathwork to target cellular anti-inflammatory responses.",
+                "Incorporate active cortisol management protocols during demanding workloads."
+            ]
+            
+        management = [
+            ManagementArea(area="Nutrition", icon="salad", items=nutrition_items),
+            ManagementArea(area="Activity", icon="activity", items=activity_items),
+            ManagementArea(area="Lifestyle", icon="moon", items=lifestyle_items)
+        ]
+        
+        disclaimer = "PCOSense AI delivers clinical educational insights derived from standard endocrinology benchmarks. This does not substitute for licensed diagnostic determinations or individual medical interventions."
+        
+        # 7. Package complete Analysis response
+        response = AnalysisResponse(
+            patient=PatientInfo(name=data.patient_name, age=data.patient_age),
+            cycleDay=data.cycle_day,
+            cyclePhase=data.cycle_phase,
+            riskScore=calculated_score,
+            riskTier=risk_tier,
+            phenotype=phenotype,
+            diagnostics=DiagnosticMetrics(
+                lh=data.lh,
+                fsh=data.fsh,
+                lh_fsh_ratio=lh_fsh_ratio,
+                free_testosterone=data.free_testosterone,
+                fasting_insulin=data.fasting_insulin,
+                fasting_glucose=data.fasting_glucose,
+                homa_ir=homa_ir,
+                vitamin_d=data.vitamin_d,
+                has_fshr_mut=data.has_fshr_mut,
+                has_ins_mut=data.has_ins_mut
+            ),
+            contributors=contributors,
+            management=management,
+            disclaimer=disclaimer
+        )
+        return response
+        
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Diagnostic computation error: {str(e)}")
+
+
+PARSER_PROMPT = """
+You are an expert laboratory document reader and extractor. Read the attached document and perform two sequential steps:
+
+STEP 1: RELEVANCE CLASSIFICATION (CRITICAL)
+Analyze the document content and determine if it is a valid medical laboratory report, hormone panel, blood test results, or diagnostic report related to PCOS or women's health.
+- Set `is_valid_pcos_report` to true ONLY if the document contains actual readable laboratory parameters, test names, tables, or numeric clinical metrics (such as LH, FSH, Testosterone, Glucose, Insulin, or anything related to pcos or womens periodsetc.).
+- Set `is_valid_pcos_report` to false if the document is a logo, brand icon, template placeholder, screenshot of code, general photo/image, restaurant menu, invoice, receipt, dental report, or any other document that does not contain actual hormone/metabolic blood test results.
+- A logo image of a medical company, by itself, is NOT a valid medical report. It must contain numeric lab results or clinical diagnosis text. If not, set `is_valid_pcos_report` to false.
+- If `is_valid_pcos_report` is false, you MUST provide a specific explanation in `invalid_reason` detailing what the document actually appears to be (e.g. "The uploaded document appears to be a brand logo or logo graphic, not a clinical blood report panel.", "This is a billing receipt, not a hormone test panel.", or "No readable medical hormone or metabolic parameters were detected in this image.").
+
+STEP 2: PARAMETER EXTRACTION
+If and only if `is_valid_pcos_report` is true, locate and extract the following values:
+1. Patient Name (string) -> patient_name
+2. Patient Age (integer) -> patient_age
+3. Cycle Day (integer) -> cycle_day
+4. Cycle Phase (string) -> cycle_phase
+5. Luteinizing Hormone (LH) in mIU/mL -> lh
+6. Follicle Stimulating Hormone (FSH) in mIU/mL -> fsh
+7. Free Testosterone in pg/mL -> free_testosterone
+8. Fasting Insulin in uIU/mL -> fasting_insulin
+9. Fasting Glucose in mg/dL -> fasting_glucose
+10. Vitamin D in ng/mL -> vitamin_d
+11. FSHR mutation flag (boolean, true if mentioned as detected, variant, positive, or present) -> has_fshr_mut
+12. INS mutation flag (boolean, true if mentioned as detected, variant, positive, or present) -> has_ins_mut
+
+COMPLIANCE RULES:
+- If `is_valid_pcos_report` is false, you must still output a JSON object, but set `is_valid_pcos_report` to false, set `invalid_reason` to the explanation, and you can leave other values as default or null.
+- If the document IS a valid medical report but some specific values are missing, extract the values that are present, and use these exact default values for the missing ones:
+  - patient_name: "Patient"
+  - patient_age: 28
+  - cycle_day: 14
+  - cycle_phase: "Follicular"
+  - lh: 5.0
+  - fsh: 5.0
+  - free_testosterone: 30.0
+  - fasting_insulin: 5.0
+  - fasting_glucose: 80.0
+  - vitamin_d: 30.0
+  - has_fshr_mut: false
+  - has_ins_mut: false
+
+Output ONLY a raw JSON object matching the exact structure below. Do not wrap in markdown or backticks.
+
+Example JSON output structure (if INVALID):
+{
+  "is_valid_pcos_report": false,
+  "invalid_reason": "The uploaded document appears to be a logo image, not a clinical blood report.",
+  "patient_name": "Patient",
+  "patient_age": 28,
+  "cycle_day": 14,
+  "cycle_phase": "Follicular",
+  "lh": 5.0,
+  "fsh": 5.0,
+  "free_testosterone": 30.0,
+  "fasting_insulin": 5.0,
+  "fasting_glucose": 80.0,
+  "vitamin_d": 30.0,
+  "has_fshr_mut": false,
+  "has_ins_mut": false
+}
+"""
+
+@router.post("/upload", response_model=AnalysisResponse)
+async def upload_and_analyze_report(file: UploadFile = File(...)):
+    gemini_key = os.getenv("GEMINI_API_KEY")
+    if not gemini_key:
+        raise HTTPException(
+            status_code=400, 
+            detail="GEMINI_API_KEY is not configured in .env. Please add it to test file uploading."
+        )
+        
+    try:
+        # Read file bytes
+        file_bytes = await file.read()
+        
+        # Instantiate the new Google GenAI Client
+        client = genai.Client(api_key=gemini_key)
+        
+        # Send raw document bytes using the new SDK types.Part helper
+        file_part = types.Part.from_bytes(
+            data=file_bytes,
+            mime_type=file.content_type
+        )
+        
+        contents = [
+            file_part,
+            PARSER_PROMPT
+        ]
+        
+        # Generate with strict JSON output requirement using the models service on Client
+        response = client.models.generate_content(
+            model='gemini-3.1-flash-lite',
+            contents=contents,
+            config={'response_mime_type': 'application/json'}
+        )
+        
+        # Parse extracted JSON values
+        parsed_data = json.loads(response.text)
+        
+        # Check if the AI determined this report is invalid/irrelevant
+        if not parsed_data.get("is_valid_pcos_report", True):
+            raise HTTPException(
+                status_code=422,
+                detail={
+                    "error_code": "INVALID_PCOS_REPORT",
+                    "message": parsed_data.get("invalid_reason") or "The uploaded document is not a valid medical report related to PCOS or women's health."
+                }
+            )
+        
+        # Validate through Pydantic model
+        # Pop keys that aren't in LabDataUpload model to prevent validation issues
+        lab_upload_data = {k: v for k, v in parsed_data.items() if k not in ["is_valid_pcos_report", "invalid_reason"]}
+        lab_upload = LabDataUpload(**lab_upload_data)
+        
+        # Compute dynamic clinical results deterministically
+        return analyze_lab_data(lab_upload)
+        
+    except HTTPException as he:
+        raise he
+    except json.JSONDecodeError:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "error_code": "INVALID_PCOS_REPORT",
+                "message": "The document structure could not be processed. Please ensure you are uploading a clear and complete medical report."
+            }
+        )
+    except ValidationError as ve:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "error_code": "INVALID_PCOS_REPORT",
+                "message": "We were unable to extract valid PCOS diagnostic indicators from this document. Please ensure you are uploading a clear and complete medical report that includes metrics like LH, FSH, Testosterone, and Glucose/Insulin levels."
+            }
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "error_code": "GENERAL_ERROR",
+                "message": f"Failed to parse or analyze document: {str(e)}"
+            }
+        )
+
