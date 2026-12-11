@@ -338,6 +338,7 @@ export function WellnessScreen() {
                   key={t}
                   style={styles.tabBtn}
                   onPress={() => setTab(t)}
+                  accessibilityLabel={`wellness-tab-${t}`}
                   activeOpacity={0.7}
                 >
                   <Text style={[styles.tabLabel, { color: active ? Colors.primaryForeground : Colors.mutedForeground }]}>
@@ -510,6 +511,7 @@ export function WellnessScreen() {
                           active && styles.emojiBtnActive
                         ]}
                         onPress={() => setSelectedStress(e)}
+                        accessibilityLabel={`wellness-stress-${e}`}
                         activeOpacity={0.7}
                       >
                         {active ? (
@@ -535,6 +537,7 @@ export function WellnessScreen() {
             <Reveal delay={0.15}>
               <TouchableOpacity
                 onPress={handleSyncPress}
+                accessibilityLabel="wellness-sync-tracker"
                 activeOpacity={0.8}
               >
                 <GlassCard rounded="2xl" style={styles.syncCard}>

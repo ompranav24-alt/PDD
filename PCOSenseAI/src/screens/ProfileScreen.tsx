@@ -246,6 +246,7 @@ export function ProfileScreen() {
             <TouchableOpacity
               style={styles.saveBtn}
               onPress={handleSaveCycle}
+              accessibilityLabel="profile-save-rhythms-button"
               activeOpacity={0.8}
             >
               <LinearGradient

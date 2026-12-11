@@ -1,0 +1,14 @@
+{
+  "patient_name": "Aanya Sharma",
+  "patient_age": 26,
+  "cycle_day": 8,
+  "cycle_phase": "Follicular",
+  "lh": 14.3,
+  "fsh": 5.1,
+  "free_testosterone": 82.0,
+  "fasting_insulin": 16.5,
+  "fasting_glucose": 95.0,
+  "vitamin_d": 18.0,
+  "has_fshr_mut": true,
+  "has_ins_mut": false
+}

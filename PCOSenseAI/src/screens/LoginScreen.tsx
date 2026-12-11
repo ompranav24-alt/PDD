@@ -92,7 +92,7 @@ export function LoginScreen() {
           <GlassCard rounded="2xl" style={styles.card}>
             {/* Error Message */}
             {errorMsg && (
-              <View style={styles.errorContainer}>
+              <View style={styles.errorContainer} accessibilityLabel="login-error-banner">
                 <Text style={styles.errorText}>{errorMsg}</Text>
               </View>
             )}
@@ -110,6 +110,7 @@ export function LoginScreen() {
                   keyboardType="email-address"
                   autoCapitalize="none"
                   autoCorrect={false}
+                  accessibilityLabel="login-email-input"
                   style={styles.textInput}
                 />
               </View>
@@ -128,11 +129,13 @@ export function LoginScreen() {
                   secureTextEntry={!showPw}
                   autoCapitalize="none"
                   autoCorrect={false}
+                  accessibilityLabel="login-password-input"
                   style={styles.textInput}
                 />
                 <TouchableOpacity
                   onPress={() => setShowPw(!showPw)}
                   style={styles.togglePw}
+                  accessibilityLabel="login-toggle-password"
                   activeOpacity={0.7}
                 >
                   {showPw ? (
@@ -149,6 +152,7 @@ export function LoginScreen() {
               <TouchableOpacity
                 onPress={() => setRememberMe(!rememberMe)}
                 style={styles.checkboxRow}
+                accessibilityLabel="login-remember-me"
                 activeOpacity={0.8}
               >
                 <View style={[styles.checkbox, rememberMe && styles.checkboxChecked]}>
@@ -159,6 +163,7 @@ export function LoginScreen() {
 
               <TouchableOpacity
                 onPress={() => setErrorMsg('Password reset is coming soon')}
+                accessibilityLabel="login-forgot-password"
                 activeOpacity={0.7}
               >
                 <Text style={styles.forgotBtn}>Forgot password?</Text>
@@ -170,6 +175,7 @@ export function LoginScreen() {
               onPress={handleLogin}
               disabled={loading || !isFormValid}
               activeOpacity={0.85}
+              accessibilityLabel="login-submit-button"
               style={[styles.submitBtn, (loading || !isFormValid) && { opacity: 0.5 }]}
             >
               <LinearGradient
@@ -222,6 +228,7 @@ export function LoginScreen() {
               New to PCOSense?{' '}
               <Text
                 onPress={() => setCurrentScreen('Signup')}
+                accessibilityLabel="login-create-account-link"
                 style={styles.footerLink}
               >
                 Create an account

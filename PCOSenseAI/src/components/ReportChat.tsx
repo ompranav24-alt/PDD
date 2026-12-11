@@ -221,7 +221,7 @@ export function ReportChat({ report }: ReportChatProps) {
               {messages.length <= 1 && (
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.suggestions} style={{ marginTop: 4 }}>
                   {suggestions.map(s => (
-                    <TouchableOpacity key={s} style={styles.chip} onPress={() => setInput(s)}>
+                    <TouchableOpacity key={s} style={styles.chip} onPress={() => setInput(s)} accessibilityLabel={`chat-suggestion-${s}`}>
                       <Text style={styles.chipText}>{s}</Text>
                     </TouchableOpacity>
                   ))}
@@ -241,6 +241,7 @@ export function ReportChat({ report }: ReportChatProps) {
                 editable={!loading}
                 returnKeyType="send"
                 multiline={false}
+                accessibilityLabel="chat-input"
               />
               <TouchableOpacity
                 onPress={send}

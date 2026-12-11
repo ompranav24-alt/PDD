@@ -216,6 +216,7 @@ export function AnalyzeScreen() {
               <TouchableOpacity
                 activeOpacity={0.85}
                 onPress={() => setOpenId(openId === c.id ? null : c.id)}
+                accessibilityLabel={`source-card-${c.id}`}
               >
                 <GlassCard rounded="xl" style={styles.sourceCard}>
                   <View style={styles.sourceRow}>

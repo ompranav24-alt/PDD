@@ -105,7 +105,7 @@ export function SignupScreen() {
           <GlassCard rounded="2xl" style={styles.card}>
             {/* Error Message */}
             {errorMsg && (
-              <View style={styles.errorContainer}>
+              <View style={styles.errorContainer} accessibilityLabel="signup-error-banner">
                 <Text style={styles.errorText}>{errorMsg}</Text>
               </View>
             )}
@@ -122,6 +122,7 @@ export function SignupScreen() {
                   placeholderTextColor="rgba(250,245,232,0.3)"
                   autoCapitalize="words"
                   autoCorrect={false}
+                  accessibilityLabel="signup-name-input"
                   style={styles.textInput}
                 />
               </View>
@@ -140,6 +141,7 @@ export function SignupScreen() {
                   keyboardType="email-address"
                   autoCapitalize="none"
                   autoCorrect={false}
+                  accessibilityLabel="signup-email-input"
                   style={styles.textInput}
                 />
               </View>
@@ -158,11 +160,13 @@ export function SignupScreen() {
                   secureTextEntry={!showPw}
                   autoCapitalize="none"
                   autoCorrect={false}
+                  accessibilityLabel="signup-password-input"
                   style={styles.textInput}
                 />
                 <TouchableOpacity
                   onPress={() => setShowPw(!showPw)}
                   style={styles.togglePw}
+                  accessibilityLabel="signup-toggle-password"
                   activeOpacity={0.7}
                 >
                   {showPw ? (
@@ -179,6 +183,7 @@ export function SignupScreen() {
               onPress={handleSignup}
               disabled={loading || !isFormValid}
               activeOpacity={0.85}
+              accessibilityLabel="signup-submit-button"
               style={[styles.submitBtn, (loading || !isFormValid) && { opacity: 0.5 }]}
             >
               <LinearGradient
@@ -211,6 +216,7 @@ export function SignupScreen() {
               Already have an account?{' '}
               <Text
                 onPress={() => setCurrentScreen('Login')}
+                accessibilityLabel="signup-signin-link"
                 style={styles.footerLink}
               >
                 Sign in
@@ -237,6 +243,7 @@ export function SignupScreen() {
                   setCurrentScreen('Login');
                 }}
                 activeOpacity={0.8}
+                accessibilityLabel="signup-success-signin-button"
                 style={styles.modalBtn}
               >
                 <LinearGradient
