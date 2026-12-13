@@ -295,7 +295,113 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--max-avg-ms", type=float, default=2000.0, help="Fail if average response time (ms) exceeds this value")
     parser.add_argument("--json-out", default="", help="Optional path to save JSON report")
     parser.add_argument("--markdown-out", default="", help="Optional path to save Markdown report")
+    parser.add_argument("--excel-out", default="", help="Optional path to save Excel (.xlsx) report")
     return parser.parse_args()
+
+
+def export_excel_report(
+    report: dict[str, Any],
+    output_path: str,
+    max_error_rate: float,
+    max_avg_ms: float,
+) -> None:
+    """Write baseline load test metrics and per-endpoint breakdown to an Excel workbook."""
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.utils import get_column_letter
+
+    header_fill = PatternFill(start_color="1E293B", end_color="1E293B", fill_type="solid")
+    header_font = Font(name="Calibri", size=11, bold=True, color="F8FAFC")
+    pass_fill = PatternFill(start_color="DCFCE7", end_color="DCFCE7", fill_type="solid")
+    fail_fill = PatternFill(start_color="FEE2E2", end_color="FEE2E2", fill_type="solid")
+
+    def style_header(ws, headers: list[str]) -> None:
+        ws.append(headers)
+        for col_idx in range(1, len(headers) + 1):
+            c = ws.cell(row=1, column=col_idx)
+            c.fill = header_fill
+            c.font = header_font
+            c.alignment = Alignment(horizontal="center", vertical="center")
+        ws.freeze_panes = "A2"
+
+    def autosize(ws) -> None:
+        for col in ws.columns:
+            letter = get_column_letter(col[0].column)
+            longest = max((len(str(c.value or "")) for c in col), default=12)
+            ws.column_dimensions[letter].width = min(max(longest + 4, 14), 44)
+
+    wb = Workbook()
+    lat = report["latency_ms"]
+    overall_pass = (
+        report["total_requests"] > 0
+        and report["error_rate_pct"] <= max_error_rate
+        and lat["avg"] <= max_avg_ms
+    )
+
+    # Sheet 1: Baseline Summary
+    ws1 = wb.active
+    ws1.title = "Baseline Summary"
+    style_header(ws1, ["Metric", "Value"])
+    summary_rows = [
+        ("Target URL", report["target_url"]),
+        ("Virtual Users (Concurrency)", report["virtual_users"]),
+        ("Configured Duration (s)", report["configured_duration_seconds"]),
+        ("Actual Duration (s)", report["actual_duration_seconds"]),
+        ("Total Requests", report["total_requests"]),
+        ("Successful Requests", report["successful_requests"]),
+        ("Failed Requests", report["failed_requests"]),
+        ("Error Rate (%)", report["error_rate_pct"]),
+        ("Throughput (Requests / Sec - RPS)", report["rps"]),
+        ("Min Response Time (ms)", lat["min"]),
+        ("Average Response Time (ms)", lat["avg"]),
+        ("Median Response Time p50 (ms)", lat["p50"]),
+        ("p95 Response Time (ms)", lat["p95"]),
+        ("p99 Response Time (ms)", lat["p99"]),
+        ("Max Response Time (ms)", lat["max"]),
+        ("Overall SLA Status", "PASS" if overall_pass else "FAIL"),
+    ]
+    for metric, val in summary_rows:
+        ws1.append([metric, val])
+    ws1.cell(row=ws1.max_row, column=2).fill = pass_fill if overall_pass else fail_fill
+    autosize(ws1)
+
+    # Sheet 2: Endpoint Breakdown
+    ws2 = wb.create_sheet("Endpoint Breakdown")
+    style_header(
+        ws2,
+        ["Endpoint", "Requests", "Errors", "RPS", "Min (ms)", "Avg (ms)", "p50 (ms)", "p95 (ms)", "p99 (ms)", "Max (ms)"],
+    )
+    for ep_name, info in report["endpoints"].items():
+        elat = info["latency_ms"]
+        ws2.append([
+            ep_name,
+            info["requests"],
+            info["errors"],
+            info["rps"],
+            elat["min"],
+            elat["avg"],
+            elat["p50"],
+            elat["p95"],
+            elat["p99"],
+            elat["max"],
+        ])
+    autosize(ws2)
+
+    # Sheet 3: SLA Thresholds
+    ws3 = wb.create_sheet("SLA Thresholds")
+    style_header(ws3, ["SLA Check", "Threshold", "Observed", "Status"])
+    checks = [
+        ("Total Requests > 0", "> 0", report["total_requests"], report["total_requests"] > 0),
+        ("Error Rate (%)", f"<= {max_error_rate}%", f"{report['error_rate_pct']}%", report["error_rate_pct"] <= max_error_rate),
+        ("Average Response Time (ms)", f"<= {max_avg_ms} ms", f"{lat['avg']} ms", lat["avg"] <= max_avg_ms),
+    ]
+    for name, thresh, obs, ok in checks:
+        ws3.append([name, thresh, obs, "PASS" if ok else "FAIL"])
+        ws3.cell(row=ws3.max_row, column=4).fill = pass_fill if ok else fail_fill
+    autosize(ws3)
+
+    os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
+    wb.save(output_path)
 
 
 def main() -> int:
@@ -327,6 +433,9 @@ def main() -> int:
         os.makedirs(os.path.dirname(os.path.abspath(args.markdown_out)), exist_ok=True)
         with open(args.markdown_out, "w", encoding="utf-8") as f:
             f.write(markdown + "\n")
+
+    if args.excel_out:
+        export_excel_report(report, args.excel_out, args.max_error_rate, args.max_avg_ms)
 
     failed = False
     if report["total_requests"] == 0:

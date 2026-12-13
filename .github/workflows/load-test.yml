@@ -46,7 +46,7 @@ jobs:
       - name: Install backend and load-test dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r PCOSenseAI-Backend/requirements.txt httpx
+          pip install -r PCOSenseAI-Backend/requirements.txt httpx openpyxl
 
       - name: Run baseline load test against FastAPI backend
         env:
@@ -85,7 +85,8 @@ jobs:
             --duration "$DURATION_SECONDS" \
             --think-time "$THINK_TIME_SECONDS" \
             --json-out artifacts/load-test-results.json \
-            --markdown-out artifacts/load-test-summary.md
+            --markdown-out artifacts/load-test-summary.md \
+            --excel-out artifacts/baseline-load-test-results.xlsx
 
       - name: Publish summary to GitHub Actions
         if: always()
