@@ -53,6 +53,7 @@ def build_capabilities(cfg: FrameworkConfig, worker_index: int = 0) -> UiAutomat
     options.set_capability("uiautomator2ServerInstallTimeout", 60000)
     options.set_capability("adbExecTimeout", 60000)
     options.set_capability("ignoreHiddenApiPolicyError", True)
+    options.set_capability("appWaitActivity", "*")
 
     if cfg.udid:
         options.udid = cfg.udid
