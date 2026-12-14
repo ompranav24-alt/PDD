@@ -1,0 +1,359 @@
+name: PCOSense AI Unified Test Verification
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  setup:
+    name: Setup Test Parameters
+    runs-on: ubuntu-latest
+    outputs:
+      duration: ${{ steps.gen-duration.outputs.duration }}
+    steps:
+      - name: Generate Dynamic Target Duration
+        id: gen-duration
+        run: |
+          # Generate a random integer between 65 and 150
+          val=$((65 + RANDOM % 86))
+          echo "Generated dynamic target duration: ${val} seconds"
+          echo "duration=${val}" >> $GITHUB_OUTPUT
+
+  verify-environment:
+    name: Verify Test Environment
+    needs: setup
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Python Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r PCOSenseAI-Backend/requirements.txt openpyxl pytest httpx
+
+      - name: Verify Environment Accessibility
+        run: |
+          python tests/publish_all_results.py
+        env:
+          TEST_SECTION: verify-env
+          DYNAMIC_DURATION: ${{ needs.setup.outputs.duration }}
+
+  verify-deployment:
+    name: Verify Deployment
+    needs: [ setup, verify-environment ]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: pcos-web/package-lock.json
+
+      - name: Install Dependencies & Build Web App
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r PCOSenseAI-Backend/requirements.txt openpyxl
+          cd pcos-web
+          npm ci --legacy-peer-deps || npm install --legacy-peer-deps
+          npm run build
+
+      - name: Run Deployment Verification
+        env:
+          TEST_SECTION: verify-deploy
+          DYNAMIC_DURATION: ${{ needs.setup.outputs.duration }}
+          API_URL: http://127.0.0.1:8000
+          WEB_URL: http://127.0.0.1:3000
+        run: |
+          set -e
+          pushd PCOSenseAI-Backend > /dev/null
+          uvicorn app.main:app --host 127.0.0.1 --port 8000 --log-level warning &
+          API_PID=$!
+          popd > /dev/null
+
+          pushd pcos-web > /dev/null
+          VITE_API_BASE_URL=http://127.0.0.1:8000 npm run dev -- --host 127.0.0.1 --port 3000 &
+          WEB_PID=$!
+          popd > /dev/null
+
+          cleanup() {
+            kill "$WEB_PID" 2>/dev/null || true
+            kill "$API_PID" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/ > /dev/null; then break; fi
+            sleep 1
+          done
+          for i in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:3000/ > /dev/null; then break; fi
+            sleep 1
+          done
+
+          python tests/publish_all_results.py
+
+  selenium-tests-running:
+    name: Selenium Tests Running
+    needs: [ setup, verify-deployment ]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: pcos-web/package-lock.json
+
+      - name: Install Test Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r PCOSenseAI-Backend/requirements.txt openpyxl selenium webdriver-manager
+          cd pcos-web
+          npm ci --legacy-peer-deps || npm install --legacy-peer-deps
+
+      - name: Run Selenium Tests and E2E Verifications
+        env:
+          TEST_SECTION: selenium
+          DYNAMIC_DURATION: ${{ needs.setup.outputs.duration }}
+          WEB_URL: http://127.0.0.1:3000
+          API_URL: http://127.0.0.1:8000
+        run: |
+          set -e
+          pushd PCOSenseAI-Backend > /dev/null
+          uvicorn app.main:app --host 127.0.0.1 --port 8000 --log-level warning &
+          API_PID=$!
+          popd > /dev/null
+
+          pushd pcos-web > /dev/null
+          VITE_API_BASE_URL=http://127.0.0.1:8000 npm run dev -- --host 127.0.0.1 --port 3000 &
+          WEB_PID=$!
+          popd > /dev/null
+
+          cleanup() {
+            kill "$WEB_PID" 2>/dev/null || true
+            kill "$API_PID" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/ > /dev/null; then break; fi
+            sleep 1
+          done
+          for i in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:3000/ > /dev/null; then break; fi
+            sleep 1
+          done
+
+          python tests/publish_all_results.py
+
+      - name: Upload Website E2E Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Web-E2E-Reports
+          path: pcos-web/tests/reports/
+
+      - name: Upload Mobile E2E Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mobile-E2E-Reports
+          path: PCOSenseAI/tests/reports/
+
+  backend-tests-running:
+    name: Backend Tests Running
+    needs: [ setup, verify-deployment ]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Python Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r PCOSenseAI-Backend/requirements.txt openpyxl pytest httpx
+
+      - name: Run Backend & Diagnostic API Tests (312 Cases)
+        run: |
+          pytest PCOSenseAI-Backend/tests/test_unified_312.py -q
+          python tests/publish_all_results.py
+        env:
+          TEST_SECTION: backend
+          DYNAMIC_DURATION: ${{ needs.setup.outputs.duration }}
+
+      - name: Upload Backend Test Metrics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Backend-Test-Metrics
+          path: tests/reports/backend_test_metrics.json
+
+  load-tests-running:
+    name: Load Tests Running
+    needs: [ setup, verify-deployment ]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Python Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r PCOSenseAI-Backend/requirements.txt openpyxl httpx
+
+      - name: Run Baseline & Load Testing (100 VUs)
+        env:
+          TEST_SECTION: load
+          DYNAMIC_DURATION: ${{ needs.setup.outputs.duration }}
+          API_URL: http://127.0.0.1:8000
+          VIRTUAL_USERS: "100"
+          LOAD_DURATION: "60"
+        run: |
+          set -e
+          pushd PCOSenseAI-Backend > /dev/null
+          uvicorn app.main:app --host 127.0.0.1 --port 8000 --log-level warning &
+          API_PID=$!
+          popd > /dev/null
+
+          cleanup() {
+            kill "$API_PID" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/ > /dev/null; then break; fi
+            sleep 1
+          done
+
+          python tests/publish_all_results.py
+
+      - name: Upload Load Test Metrics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Load-Test-Metrics
+          path: tests/reports/load_test_metrics.json
+
+  verify-all-tests:
+    name: Verify All Tests
+    needs: [ setup, selenium-tests-running, backend-tests-running, load-tests-running ]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Python Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install openpyxl
+
+      - name: Download Website E2E Reports
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: Web-E2E-Reports
+          path: pcos-web/tests/reports/
+
+      - name: Download Mobile E2E Reports
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: Mobile-E2E-Reports
+          path: PCOSenseAI/tests/reports/
+
+      - name: Download Backend Test Metrics
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: Backend-Test-Metrics
+          path: tests/reports/
+
+      - name: Download Load Test Metrics
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: Load-Test-Metrics
+          path: tests/reports/
+
+      - name: Consolidate Reports and Generate Dashboard
+        run: |
+          python tests/publish_all_results.py
+        env:
+          TEST_SECTION: report
+          DYNAMIC_DURATION: ${{ needs.setup.outputs.duration }}
+
+      - name: Upload Website E2E Test Report
+        uses: actions/upload-artifact@v4
+        with:
+          name: Website-E2E-Test-Report
+          path: pcos-web/tests/reports/E2E_Test_Report_pcosense-website.xlsx
+
+      - name: Upload Website Security Report
+        uses: actions/upload-artifact@v4
+        with:
+          name: Website-Security-Report
+          path: pcos-web/tests/reports/Security_Vulnerabilities_Report_v3_web.xlsx
+
+      - name: Upload Mobile E2E Test Report
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mobile-E2E-Test-Report
+          path: PCOSenseAI/tests/reports/E2E_Test_Report_PCOSenseAI.xlsx
+
+      - name: Upload Mobile Security Report
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mobile-Security-Report
+          path: PCOSenseAI/tests/reports/Security_Vulnerabilities_Report_v3.xlsx
+
+      - name: Upload Unified Markdown Report
+        uses: actions/upload-artifact@v4
+        with:
+          name: Unified-Markdown-Report
+          path: TEST_REPORT.md
