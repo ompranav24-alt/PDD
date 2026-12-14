@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PCOSense AI — QA, Load Testing & Security Audit Portal</title>
+  <style>
+    :root {
+      --bg: #120b1c;
+      --card: #1d122c;
+      --border: rgba(250, 245, 232, 0.14);
+      --text: #faf5e8;
+      --muted: #c2b3d6;
+      --accent: #d4957a;
+      --ok: #4cc38a;
+      --crit: #ef6461;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 32px 20px;
+      line-height: 1.6;
+    }
+    .wrap { max-width: 1080px; margin: 0 auto; }
+    h1 { margin: 0 0 8px; font-size: 28px; }
+    .sub { color: var(--muted); margin-bottom: 28px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+    }
+    .label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); }
+    .val { font-size: 26px; font-weight: 700; margin-top: 4px; }
+    .ok { color: var(--ok); }
+    .crit { color: var(--crit); }
+    ul { padding-left: 20px; }
+    a { color: var(--accent); text-decoration: none; font-weight: 600; }
+    a:hover { text-decoration: underline; }
+    .btn {
+      display: inline-block;
+      margin: 6px 8px 6px 0;
+      padding: 10px 16px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #160c22;
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .btn-outline {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    code { background: rgba(255,255,255,0.08); padding: 2px 6px; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>PCOSense AI — Automation, Load &amp; Security Portal</h1>
+    <p class="sub">
+      Repository: <code>ompranav24-alt/PDD</code> · Continuous QA, Appium Android E2E, Baseline Load Testing &amp; DevSecOps Audit
+    </p>
+
+    <div class="grid">
+      <div class="card">
+        <div class="label">Baseline Load (100 VUs / 60s)</div>
+        <div class="val ok">664.42 RPS</div>
+        <div>39,944 requests · 0.0% errors · 150.34 ms avg</div>
+      </div>
+      <div class="card">
+        <div class="label">Android Appium E2E Suite</div>
+        <div class="val">500 Cases</div>
+        <div>Page Object Model + UiAutomator2 CI</div>
+      </div>
+      <div class="card">
+        <div class="label">Security &amp; API Test Suite</div>
+        <div class="val">520 Cases</div>
+        <div>SAST, DAST, Functional &amp; Load</div>
+      </div>
+      <div class="card">
+        <div class="label">Backend Audit Findings</div>
+        <div class="val crit">12 Findings</div>
+        <div>2 Critical · 6 High · 4 Medium (10/100 score)</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom: 20px;">
+      <h2 style="margin-top:0;">Live Pipelines &amp; Reports</h2>
+      <p>
+        <a class="btn" href="https://github.com/ompranav24-alt/PDD/actions">Open GitHub Actions Runs</a>
+        <a class="btn btn-outline" href="https://github.com/ompranav24-alt/PDD/tree/main/Vulnerability%20Test%20Results">Browse Audit &amp; Excel Reports</a>
+        <a class="btn btn-outline" href="./reports/latest/execution-report.html">Latest Appium HTML Report (gh-pages)</a>
+      </p>
+      <p style="color: var(--muted); font-size: 13px; margin-bottom: 0;">
+        Note: To serve the auto-archived Appium HTML reports at <code>/reports/latest/execution-report.html</code>, configure
+        <strong>Settings → Pages → Branch: <code>gh-pages</code> / <code>(root)</code></strong> after the E2E deploy workflow creates <code>gh-pages</code>.
+      </p>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0;">Audit &amp; Testing Deliverables in Repository</h2>
+      <ul>
+        <li><a href="https://github.com/ompranav24-alt/PDD/blob/main/Vulnerability%20Test%20Results/executive-summary.md">Executive Summary</a> &amp; <a href="https://github.com/ompranav24-alt/PDD/blob/main/Vulnerability%20Test%20Results/security-review.md">Security Review</a></li>
+        <li><a href="https://github.com/ompranav24-alt/PDD/blob/main/Vulnerability%20Test%20Results/backend-inventory.md">Backend Inventory</a> &amp; <a href="https://github.com/ompranav24-alt/PDD/blob/main/Vulnerability%20Test%20Results/dependency-report.md">Dependency Report</a></li>
+        <li><a href="https://github.com/ompranav24-alt/PDD/blob/main/Vulnerability%20Test%20Results/performance-report.md">Performance Report</a> &amp; <a href="https://github.com/ompranav24-alt/PDD/blob/main/Vulnerability%20Test%20Results/baseline-load-test-results.xlsx">Baseline Load Test Excel (.xlsx)</a></li>
+        <li><a href="https://github.com/ompranav24-alt/PDD/blob/main/Vulnerability%20Test%20Results/findings.xlsx">Findings Workbook (6 sheets)</a>, <a href="https://github.com/ompranav24-alt/PDD/blob/main/Vulnerability%20Test%20Results/endpoint-inventory.xlsx">Endpoint Inventory (.xlsx)</a> &amp; <a href="https://github.com/ompranav24-alt/PDD/blob/main/Vulnerability%20Test%20Results/test-cases.xlsx">520 Test Cases (.xlsx)</a></li>
+        <li><a href="https://github.com/ompranav24-alt/PDD/blob/main/Vulnerability%20Test%20Results/remediation-guide.md">Remediation Guide</a></li>
+      </ul>
+    </div>
+  </div>
+</body>
+</html>

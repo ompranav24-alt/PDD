@@ -20,7 +20,7 @@ on:
       reruns:
         description: "Retry count for transient flaky tests"
         required: false
-        default: "1"
+        default: "0"
       min_pass_pct:
         description: "Minimum pass percentage gate (0-100)"
         required: false
@@ -40,7 +40,7 @@ jobs:
   android-e2e:
     name: Build APK, Run Appium E2E (400+ Cases) & Report
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
 
     steps:
       # Stage 1: Checkout Repository
@@ -100,6 +100,7 @@ jobs:
           EXPO_PUBLIC_API_URL: http://10.0.2.2:8000
         run: |
           cd PCOSenseAI
+          echo "EXPO_PUBLIC_API_URL=http://10.0.2.2:8000" > .env
           npx expo prebuild --platform android --non-interactive
           python -c "from pathlib import Path; p=Path('android/app/src/main/AndroidManifest.xml'); s=p.read_text(); p.write_text(s if 'usesCleartextTraffic' in s else s.replace('<application ', '<application android:usesCleartextTraffic=\"true\" ', 1))"
           cd android
@@ -128,7 +129,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         env:
           E2E_DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
-          RERUNS: ${{ github.event.inputs.reruns || '1' }}
+          RERUNS: ${{ github.event.inputs.reruns || '0' }}
           MIN_PASS_PCT: ${{ github.event.inputs.min_pass_pct || '95.0' }}
         with:
           api-level: 34

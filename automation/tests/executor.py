@@ -174,7 +174,7 @@ class ActionExecutor:
 
         if action == "signup_form_state":
             self._ensure_signup_screen()
-            self.signup_page.enter_form(p["name"], p["email"], p["password"])
+            self.signup_page.enter_form(p["name"], p["email"], p["password"], dismiss=False)
             actual = self.signup_page.is_submit_enabled()
             expected = bool(p["expected_enabled"])
             assert actual is expected, f"Expected submit enabled={expected}, got {actual}"
@@ -265,7 +265,7 @@ class ActionExecutor:
 
         if action == "login_form_state":
             self._ensure_logged_out()
-            self.login_page.enter_credentials(p["email"], p["password"])
+            self.login_page.enter_credentials(p["email"], p["password"], dismiss=False)
             actual = self.login_page.is_submit_enabled()
             expected = bool(p["expected_enabled"])
             assert actual is expected, f"Expected Login submit enabled={expected}, got {actual}"

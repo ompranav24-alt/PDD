@@ -42,6 +42,7 @@ class ResultTracker:
     def __init__(self, results_dir: Path, udid: str = "") -> None:
         self._lock = threading.Lock()
         self._records: dict[str, TestExecutionRecord] = {}
+        self._failure_artifacts_count = 0
         self.results_dir = results_dir
         self.udid = udid
         self.started_at = time.perf_counter()
@@ -74,18 +75,23 @@ class ResultTracker:
         log_rel = ""
 
         if capture_artifacts or status in {"FAILED", "BLOCKED"}:
-            shots_dir = self.results_dir / "Screenshots"
-            shot = capture_appium_screenshot(driver, shots_dir, test_id, suffix=status.lower())
-            if shot is not None:
-                screenshot_rel = str(shot.relative_to(self.results_dir)).replace("\\", "/")
-            if status in {"FAILED", "BLOCKED"}:
-                dev_shot = capture_device_screenshot(shots_dir, test_id, udid=self.udid)
-                if dev_shot is not None:
-                    device_screenshot_rel = str(dev_shot.relative_to(self.results_dir)).replace("\\", "/")
-                log_file = self.results_dir / "Logs" / f"{test_id}_logcat.log"
-                captured_log = capture_adb_logcat(log_file, udid=self.udid, tail_lines=400)
-                if captured_log is not None:
-                    log_rel = str(captured_log.relative_to(self.results_dir)).replace("\\", "/")
+            should_capture = capture_artifacts or self._failure_artifacts_count < 25
+            if should_capture:
+                shots_dir = self.results_dir / "Screenshots"
+                shot = capture_appium_screenshot(driver, shots_dir, test_id, suffix=status.lower())
+                if shot is not None:
+                    screenshot_rel = str(shot.relative_to(self.results_dir)).replace("\\", "/")
+                elif status in {"FAILED", "BLOCKED"}:
+                    dev_shot = capture_device_screenshot(shots_dir, test_id, udid=self.udid)
+                    if dev_shot is not None:
+                        device_screenshot_rel = str(dev_shot.relative_to(self.results_dir)).replace("\\", "/")
+                if status in {"FAILED", "BLOCKED"}:
+                    self._failure_artifacts_count += 1
+                    if self._failure_artifacts_count <= 10:
+                        log_file = self.results_dir / "Logs" / f"{test_id}_logcat.log"
+                        captured_log = capture_adb_logcat(log_file, udid=self.udid, tail_lines=300)
+                        if captured_log is not None:
+                            log_rel = str(captured_log.relative_to(self.results_dir)).replace("\\", "/")
 
         rec = TestExecutionRecord(
             test_id=test_id,

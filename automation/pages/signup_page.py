@@ -20,11 +20,12 @@ class SignupPage(BasePage):
     def is_loaded(self, timeout: float = 8.0) -> bool:
         return self.is_visible_accessibility(self.NAME_INPUT, timeout=timeout)
 
-    def enter_form(self, name: str, email: str, password: str) -> None:
+    def enter_form(self, name: str, email: str, password: str, dismiss: bool = True) -> None:
         self.type_into_accessibility(self.NAME_INPUT, name)
         self.type_into_accessibility(self.EMAIL_INPUT, email)
         self.type_into_accessibility(self.PASSWORD_INPUT, password)
-        self.dismiss_keyboard()
+        if dismiss:
+            self.dismiss_keyboard()
 
     def is_submit_enabled(self) -> bool:
         btn = self.find_by_accessibility(self.SUBMIT_BTN)
