@@ -41,10 +41,17 @@ def _assert(cond: bool, msg: str = "Assertion failed") -> None:
         raise AssertionError(msg)
 
 
-def _api_request(method: str, path: str, payload: dict[str, Any] | None = None) -> tuple[int, dict[str, Any]]:
+def _api_request(
+    method: str,
+    path: str,
+    payload: dict[str, Any] | None = None,
+    headers: dict[str, str] | None = None,
+) -> tuple[int, dict[str, Any]]:
     data = json.dumps(payload).encode("utf-8") if payload is not None else None
-    headers = {"Content-Type": "application/json"} if payload is not None else {}
-    req = urllib.request.Request(f"{API_URL}{path}", data=data, headers=headers, method=method)
+    req_headers = dict(headers) if headers else {}
+    if payload is not None:
+        req_headers.setdefault("Content-Type", "application/json")
+    req = urllib.request.Request(f"{API_URL}{path}", data=data, headers=req_headers, method=method)
     try:
         with urllib.request.urlopen(req, timeout=10) as resp:
             body = resp.read().decode("utf-8")
@@ -90,6 +97,15 @@ def run_mobile_suite() -> int:
 
     mob_email = f"mobile_e2e_{random.randint(100000, 999999)}_{int(time.time())}@pcosense.app"
     mob_pw = "MobilePass123!"
+    auth_state: dict[str, str | None] = {"token": None}
+
+    def _auth_headers() -> dict[str, str]:
+        if not auth_state["token"]:
+            _api_request("POST", "/api/auth/signup", {"name": "Mobile Tester", "email": mob_email, "password": mob_pw})
+            st_in, body_in = _api_request("POST", "/api/auth/login", {"email": mob_email, "password": mob_pw})
+            _assert(st_in == 200 and "token" in body_in, f"Mobile auth failed: {st_in} {body_in}")
+            auth_state["token"] = body_in["token"]
+        return {"Authorization": f"Bearer {auth_state['token']}"}
 
     details: list[dict[str, Any]] = []
     logs: list[tuple[str, str, str]] = []
@@ -160,10 +176,12 @@ def run_mobile_suite() -> int:
         if not backend_live:
             _assert('accessibilityLabel="signup-submit-button"' in signup_src)
             return
-        st, body = _api_request("POST", "/api/auth/signup", {"name": "Mobile Tester", "email": mob_email, "password": mob_pw})
-        _assert(st == 200 and body.get("success") is True, f"Signup status={st} body={body}")
+        if not auth_state["token"]:
+            st, body = _api_request("POST", "/api/auth/signup", {"name": "Mobile Tester", "email": mob_email, "password": mob_pw})
+            _assert(st == 200 and body.get("success") is True, f"Signup status={st} body={body}")
         st2, body2 = _api_request("POST", "/api/auth/login", {"email": mob_email, "password": mob_pw})
         _assert(st2 == 200 and "token" in body2, f"Login after signup failed: {st2}")
+        auth_state["token"] = body2["token"]
 
     cat3_checks: list[tuple[str, Callable[[], None]]] = [
         ("test_079_signup_perks_badges_present", lambda: _assert("AI risk scoring" in signup_src and "Doctor-ready report" in signup_src)),
@@ -200,8 +218,8 @@ def run_mobile_suite() -> int:
             "patient_name": "Mobile Patient", "patient_age": 26, "cycle_day": 8, "cycle_phase": "Follicular",
             "lh": 14.3, "fsh": 5.1, "free_testosterone": 82.0, "fasting_insulin": 16.5,
             "fasting_glucose": 95.0, "vitamin_d": 18.0, "has_fshr_mut": True, "has_ins_mut": False,
-        })
-        _assert(st == 200 and 5 <= body["riskScore"] <= 95 and "Phenotype A" in body["phenotype"])
+        }, headers=_auth_headers())
+        _assert(st == 200 and 5 <= body["riskScore"] <= 95 and "Phenotype A" in body["phenotype"], f"Analyze status={st} body={body}")
 
     cat5_checks: list[tuple[str, Callable[[], None]]] = [
         ("test_157_analyze_upload_medical_report_a11y", lambda: _assert('accessibilityLabel="Upload medical report"' in analyze_src)),
@@ -233,11 +251,12 @@ def run_mobile_suite() -> int:
         if not backend_live:
             _assert("postChatMessage" in api_src)
             return
-        st1, b1 = _api_request("GET", "/api/wellness/nutrition?phenotype=Classic")
-        st2, b2 = _api_request("GET", "/api/wellness/activity?cycle_phase=Follicular")
-        st3, b3 = _api_request("GET", "/api/wellness/lifestyle")
-        st4, b4 = _api_request("POST", "/api/chat", {"history": [], "message": "Should I take inositol?"})
-        _assert(st1 == 200 and st2 == 200 and st3 == 200 and st4 == 200 and "Inositol" in b4.get("content", ""))
+        headers = _auth_headers()
+        st1, b1 = _api_request("GET", "/api/wellness/nutrition?phenotype=Classic", headers=headers)
+        st2, b2 = _api_request("GET", "/api/wellness/activity?cycle_phase=Follicular", headers=headers)
+        st3, b3 = _api_request("GET", "/api/wellness/lifestyle", headers=headers)
+        st4, b4 = _api_request("POST", "/api/chat", {"history": [], "message": "Should I take inositol?"}, headers=headers)
+        _assert(st1 == 200 and st2 == 200 and st3 == 200 and st4 == 200 and "Inositol" in b4.get("content", ""), f"Wellness/Chat statuses: {st1}, {st2}, {st3}, {st4}")
 
     cat7_checks: list[tuple[str, Callable[[], None]]] = [
         ("test_234_wellness_tabs_nutrition_activity_lifestyle", lambda: _assert("wellness-tab-" in wellness_src)),

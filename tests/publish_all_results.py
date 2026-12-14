@@ -177,9 +177,26 @@ def _run_load() -> int:
         timeout = httpx.Timeout(10.0)
         vu_results: list[dict[str, Any]] = []
         all_latencies: list[float] = []
-        stop_at = time.perf_counter() + load_duration
 
         async with httpx.AsyncClient(base_url=API_URL, limits=limits, timeout=timeout) as client:
+            load_email = f"load_vu_{int(time.time())}@pcosense.app"
+            load_pw = "LoadPass123!"
+            await client.post("/api/auth/signup", json={"name": "Load VU", "email": load_email, "password": load_pw})
+            login_resp = await client.post("/api/auth/login", json={"email": load_email, "password": load_pw})
+            if login_resp.status_code != 200:
+                raise RuntimeError(f"Load test auth failed: {login_resp.status_code} {login_resp.text}")
+            auth_hdr = {"Authorization": f"Bearer {login_resp.json()['token']}"}
+            auth_endpoints = [
+                ("GET", "/", {}),
+                ("POST", "/api/analyze", {"json": analyze_payload, "headers": auth_hdr}),
+                ("GET", "/api/wellness/nutrition?phenotype=Classic", {"headers": auth_hdr}),
+                ("GET", "/api/wellness/activity?cycle_phase=Follicular", {"headers": auth_hdr}),
+                ("GET", "/api/wellness/lifestyle", {"headers": auth_hdr}),
+                ("POST", "/api/chat", {"json": {"history": [], "message": "Explain my LH:FSH ratio"}, "headers": auth_hdr}),
+            ]
+
+            stop_at = time.perf_counter() + load_duration
+
             async def run_vu(vu_id: int) -> dict[str, Any]:
                 rng = random.Random(vu_id + 42)
                 reqs = 0
@@ -187,7 +204,7 @@ def _run_load() -> int:
                 err = 0
                 lats: list[float] = []
                 while time.perf_counter() < stop_at:
-                    method, path, kwargs = rng.choice(endpoints)
+                    method, path, kwargs = rng.choice(auth_endpoints)
                     t0 = time.perf_counter()
                     try:
                         resp = await client.request(method, path, **kwargs)

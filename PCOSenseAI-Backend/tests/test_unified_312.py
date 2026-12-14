@@ -30,12 +30,30 @@ from app.main import app  # noqa: E402
 from app.routers import auth as auth_router  # noqa: E402
 
 
+_AUTH_CACHE: dict[int, dict[str, str]] = {}
+
+
 def _make_isolated_client(tmp_dir: Path) -> TestClient:
     temp_db = tmp_dir / "users_db_unified.json"
     auth_router.DB_FILE = str(temp_db)
     os.environ.pop("GEMINI_API_KEY", None)
     os.environ.pop("OPENAI_API_KEY", None)
+    _AUTH_CACHE.clear()
     return TestClient(app)
+
+
+def _auth_headers(client: TestClient) -> dict[str, str]:
+    key = id(client)
+    if key in _AUTH_CACHE:
+        return _AUTH_CACHE[key]
+    email = f"unified_suite_{key}@pcosense.app"
+    password = "Password123!"
+    client.post("/api/auth/signup", json={"name": "Unified Tester", "email": email, "password": password})
+    resp = client.post("/api/auth/login", json={"email": email, "password": password})
+    assert resp.status_code == 200, f"Suite auth login failed: {resp.status_code} {resp.text}"
+    headers = {"Authorization": f"Bearer {resp.json()['token']}"}
+    _AUTH_CACHE[key] = headers
+    return headers
 
 
 # ---------------------------------------------------------------------------
@@ -120,11 +138,12 @@ def _database_cases() -> list[tuple[int, str, str, Callable[[TestClient, int], N
         pw = f"SecretPass_{idx}!"
         client.post("/api/auth/signup", json={"name": "HashUser", "email": em, "password": pw})
         db = auth_router.load_users()
-        assert db[em]["password"] != pw and len(db[em]["password"]) == 64
+        stored = db[em]["password"]
+        assert stored != pw and (stored.startswith("pbkdf2_sha256$") or len(stored) == 64)
 
     def check_nutrition_schema(client: TestClient, idx: int) -> None:
         pheno = ["Classic", "Hyperandrogenic", "Ovulatory", "Non-Hyperandrogenic"][idx % 4]
-        r = client.get(f"/api/wellness/nutrition?phenotype={pheno}")
+        r = client.get(f"/api/wellness/nutrition?phenotype={pheno}", headers=_auth_headers(client))
         assert r.status_code == 200
         body = r.json()
         assert sum(body["macros"].values()) == 100
@@ -132,13 +151,13 @@ def _database_cases() -> list[tuple[int, str, str, Callable[[TestClient, int], N
 
     def check_activity_schema(client: TestClient, idx: int) -> None:
         phase = ["Menstrual", "Follicular", "Ovulatory", "Luteal"][idx % 4]
-        r = client.get(f"/api/wellness/activity?cycle_phase={phase}")
+        r = client.get(f"/api/wellness/activity?cycle_phase={phase}", headers=_auth_headers(client))
         assert r.status_code == 200
         body = r.json()
         assert body["phase"] == phase and len(body["guidelines"]) >= 3 and len(body["weekly_schedule"]) >= 3
 
     def check_lifestyle_schema(client: TestClient, idx: int) -> None:
-        r = client.get("/api/wellness/lifestyle")
+        r = client.get("/api/wellness/lifestyle", headers=_auth_headers(client))
         assert r.status_code == 200
         body = r.json()
         assert "sleep_target" in body and len(body["circadian_hacks"]) >= 3
@@ -178,6 +197,7 @@ def _ai_cases() -> list[tuple[int, str, str, Callable[[TestClient, int], None]]]
                     "message": msg,
                     "patient_context": {"phenotype": "A", "riskScore": 72},
                 },
+                headers=_auth_headers(client),
             )
             assert r.status_code == 200
             body = r.json()
@@ -186,11 +206,11 @@ def _ai_cases() -> list[tuple[int, str, str, Callable[[TestClient, int], None]]]
         return _fn
 
     def check_blank_chat(client: TestClient, idx: int) -> None:
-        r = client.post("/api/chat", json={"history": [], "message": "   "})
+        r = client.post("/api/chat", json={"history": [], "message": "   "}, headers=_auth_headers(client))
         assert r.status_code == 400
 
     def check_upload_offline(client: TestClient, idx: int) -> None:
-        r = client.post("/api/upload", files={"file": ("lab.pdf", b"%PDF-1.4\n%sample", "application/pdf")})
+        r = client.post("/api/upload", files={"file": ("lab.pdf", b"%PDF-1.4\n%sample", "application/pdf")}, headers=_auth_headers(client))
         assert r.status_code == 400
 
     all_specs: list[tuple[str, Callable[[TestClient, int], None]]] = [
@@ -232,29 +252,29 @@ def _inference_cases() -> list[tuple[int, str, str, Callable[[TestClient, int], 
         assert r.status_code == 200 and r.json()["status"] == "online"
 
     def check_phenotype_a(client: TestClient, idx: int) -> None:
-        r = client.post("/api/analyze", json=_base_payload(lh=15.0, fsh=5.0, free_testosterone=82.0, has_fshr_mut=True))
+        r = client.post("/api/analyze", json=_base_payload(lh=15.0, fsh=5.0, free_testosterone=82.0, has_fshr_mut=True), headers=_auth_headers(client))
         assert r.status_code == 200 and "Phenotype A" in r.json()["phenotype"]
 
     def check_phenotype_b(client: TestClient, idx: int) -> None:
-        r = client.post("/api/analyze", json=_base_payload(lh=9.5, fsh=5.0, cycle_day=38, free_testosterone=70.0, has_fshr_mut=False))
+        r = client.post("/api/analyze", json=_base_payload(lh=9.5, fsh=5.0, cycle_day=38, free_testosterone=70.0, has_fshr_mut=False), headers=_auth_headers(client))
         assert r.status_code == 200 and "Phenotype B" in r.json()["phenotype"]
 
     def check_phenotype_c(client: TestClient, idx: int) -> None:
-        r = client.post("/api/analyze", json=_base_payload(lh=6.0, fsh=5.0, cycle_day=10, cycle_phase="Follicular", free_testosterone=75.0, has_fshr_mut=True))
+        r = client.post("/api/analyze", json=_base_payload(lh=6.0, fsh=5.0, cycle_day=10, cycle_phase="Follicular", free_testosterone=75.0, has_fshr_mut=True), headers=_auth_headers(client))
         assert r.status_code == 200 and "Phenotype C" in r.json()["phenotype"]
 
     def check_phenotype_d(client: TestClient, idx: int) -> None:
-        r = client.post("/api/analyze", json=_base_payload(lh=14.0, fsh=5.0, free_testosterone=32.0, has_fshr_mut=True))
+        r = client.post("/api/analyze", json=_base_payload(lh=14.0, fsh=5.0, free_testosterone=32.0, has_fshr_mut=True), headers=_auth_headers(client))
         assert r.status_code == 200 and "Phenotype D" in r.json()["phenotype"]
 
     def check_low_risk_bounds(client: TestClient, idx: int) -> None:
-        r = client.post("/api/analyze", json=_base_payload(lh=4.0, fsh=5.0, free_testosterone=25.0, fasting_insulin=4.0, fasting_glucose=80.0, vitamin_d=45.0, has_fshr_mut=False, has_ins_mut=False))
+        r = client.post("/api/analyze", json=_base_payload(lh=4.0, fsh=5.0, free_testosterone=25.0, fasting_insulin=4.0, fasting_glucose=80.0, vitamin_d=45.0, has_fshr_mut=False, has_ins_mut=False), headers=_auth_headers(client))
         assert r.status_code == 200
         body = r.json()
         assert 5 <= body["riskScore"] <= 25 and body["riskTier"] == "Low Risk"
 
     def check_high_risk_clamp(client: TestClient, idx: int) -> None:
-        r = client.post("/api/analyze", json=_base_payload(lh=30.0, fsh=4.0, free_testosterone=150.0, fasting_insulin=45.0, fasting_glucose=140.0, vitamin_d=5.0, has_fshr_mut=True, has_ins_mut=True))
+        r = client.post("/api/analyze", json=_base_payload(lh=30.0, fsh=4.0, free_testosterone=150.0, fasting_insulin=45.0, fasting_glucose=140.0, vitamin_d=5.0, has_fshr_mut=True, has_ins_mut=True), headers=_auth_headers(client))
         assert r.status_code == 200
         assert 5 <= r.json()["riskScore"] <= 95
 
@@ -263,18 +283,18 @@ def _inference_cases() -> list[tuple[int, str, str, Callable[[TestClient, int], 
         fsh_val = 5.0
         ins_val = 12.0
         glu_val = 90.0
-        r = client.post("/api/analyze", json=_base_payload(lh=lh_val, fsh=fsh_val, fasting_insulin=ins_val, fasting_glucose=glu_val))
+        r = client.post("/api/analyze", json=_base_payload(lh=lh_val, fsh=fsh_val, fasting_insulin=ins_val, fasting_glucose=glu_val), headers=_auth_headers(client))
         assert r.status_code == 200
         diag = r.json()["diagnostics"]
         assert diag["lh_fsh_ratio"] == round(lh_val / fsh_val, 2)
         assert diag["homa_ir"] == round((ins_val * glu_val) / 450, 2)
 
     def check_zero_fsh(client: TestClient, idx: int) -> None:
-        r = client.post("/api/analyze", json=_base_payload(fsh=0.0))
+        r = client.post("/api/analyze", json=_base_payload(fsh=0.0), headers=_auth_headers(client))
         assert r.status_code == 400
 
     def check_missing_fields(client: TestClient, idx: int) -> None:
-        r = client.post("/api/analyze", json={"patient_name": "Incomplete"})
+        r = client.post("/api/analyze", json={"patient_name": "Incomplete"}, headers=_auth_headers(client))
         assert r.status_code == 422
 
     named = [
@@ -305,22 +325,25 @@ def _performance_cases() -> list[tuple[int, str, str, Callable[[TestClient, int]
         assert r.status_code == 200 and (time.perf_counter() - t0) * 1000 < 500
 
     def check_analyze_latency(client: TestClient, idx: int) -> None:
+        headers = _auth_headers(client)
         t0 = time.perf_counter()
         r = client.post("/api/analyze", json={
             "patient_name": f"Perf {idx}", "patient_age": 27, "cycle_day": 12, "cycle_phase": "Follicular",
             "lh": 12.0, "fsh": 5.0, "free_testosterone": 60.0, "fasting_insulin": 14.0,
             "fasting_glucose": 92.0, "vitamin_d": 22.0, "has_fshr_mut": False, "has_ins_mut": False,
-        })
+        }, headers=headers)
         assert r.status_code == 200 and (time.perf_counter() - t0) * 1000 < 500
 
     def check_wellness_latency(client: TestClient, idx: int) -> None:
+        headers = _auth_headers(client)
         t0 = time.perf_counter()
-        r = client.get("/api/wellness/nutrition?phenotype=Classic")
+        r = client.get("/api/wellness/nutrition?phenotype=Classic", headers=headers)
         assert r.status_code == 200 and (time.perf_counter() - t0) * 1000 < 500
 
     def check_chat_latency(client: TestClient, idx: int) -> None:
+        headers = _auth_headers(client)
         t0 = time.perf_counter()
-        r = client.post("/api/chat", json={"history": [], "message": "Explain my LH:FSH ratio"})
+        r = client.post("/api/chat", json={"history": [], "message": "Explain my LH:FSH ratio"}, headers=headers)
         assert r.status_code == 200 and (time.perf_counter() - t0) * 1000 < 500
 
     named = [
@@ -344,7 +367,7 @@ def _security_cases() -> list[tuple[int, str, str, Callable[[TestClient, int], N
         assert r.status_code == 401
 
     def check_nosqli_chat(client: TestClient, idx: int) -> None:
-        r = client.post("/api/chat", json={"history": [], "message": '{"$ne": null}'})
+        r = client.post("/api/chat", json={"history": [], "message": '{"$ne": null}'}, headers=_auth_headers(client))
         assert r.status_code == 200 and "role" in r.json()
 
     def check_xss_patient_name(client: TestClient, idx: int) -> None:
@@ -353,11 +376,12 @@ def _security_cases() -> list[tuple[int, str, str, Callable[[TestClient, int], N
             "cycle_phase": "Follicular", "lh": 8.0, "fsh": 5.0, "free_testosterone": 40.0,
             "fasting_insulin": 9.0, "fasting_glucose": 88.0, "vitamin_d": 32.0,
             "has_fshr_mut": False, "has_ins_mut": False,
-        })
+        }, headers=_auth_headers(client))
         assert r.status_code == 200
 
     def check_malformed_json(client: TestClient, idx: int) -> None:
-        r = client.post("/api/analyze", content=b"{bad-json", headers={"Content-Type": "application/json"})
+        headers = {**_auth_headers(client), "Content-Type": "application/json"}
+        r = client.post("/api/analyze", content=b"{bad-json", headers=headers)
         assert r.status_code == 422
 
     def check_cors_preflight(client: TestClient, idx: int) -> None:

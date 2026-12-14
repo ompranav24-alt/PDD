@@ -13,6 +13,7 @@ from typing import Any, Callable
 
 from selenium import webdriver
 from selenium.webdriver.chrome.options import Options
+from selenium.webdriver.chrome.service import Service
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
@@ -39,6 +40,14 @@ def _has_text(driver: webdriver.Chrome, text: str) -> bool:
     return text.lower() in driver.find_element(By.TAG_NAME, "body").text.lower()
 
 
+def _wait_hydrated(driver: webdriver.Chrome, wait: WebDriverWait) -> None:
+    wait.until(lambda d: d.execute_script(
+        "return document.readyState === 'complete' && "
+        "Object.keys(document).concat(Object.keys(document.documentElement), Object.keys(document.body))"
+        ".some(function(k){ return k.indexOf('__react') === 0 || k.indexOf('_react') === 0; });"
+    ))
+
+
 def _create_driver() -> webdriver.Chrome:
     opts = Options()
     opts.add_argument("--headless=new")
@@ -46,7 +55,11 @@ def _create_driver() -> webdriver.Chrome:
     opts.add_argument("--disable-dev-shm-usage")
     opts.add_argument("--disable-gpu")
     opts.add_argument("--window-size=1440,900")
-    return webdriver.Chrome(options=opts)
+    try:
+        return webdriver.Chrome(options=opts)
+    except Exception:
+        from webdriver_manager.chrome import ChromeDriverManager
+        return webdriver.Chrome(service=Service(ChromeDriverManager().install()), options=opts)
 
 
 def run_tests() -> int:
@@ -93,6 +106,7 @@ def run_tests() -> int:
         driver.get(f"{TARGET_URL}/")
         wait.until(EC.presence_of_element_located((By.TAG_NAME, "header")))
         _wait_text(driver, wait, "PCOSense")
+        _wait_hydrated(driver, wait)
 
         landing_checks: list[tuple[str, Callable[[], None]]] = [
             ("test_001_landing_title_contains_pcosense", lambda: assert_true("PCOSense" in driver.title, f"Title was {driver.title}")),
@@ -134,6 +148,7 @@ def run_tests() -> int:
         driver.get(f"{TARGET_URL}/signup")
         wait.until(EC.presence_of_element_located((By.XPATH, "//input[@type='email']")))
         _wait_text(driver, wait, "Begin your")
+        _wait_hydrated(driver, wait)
 
         signup_checks_before: list[tuple[str, Callable[[], None]]] = [
             ("test_073_signup_route_loaded", lambda: assert_true("/signup" in driver.current_url)),
@@ -152,10 +167,19 @@ def run_tests() -> int:
 
         # Perform actual signup submission
         def perform_signup() -> None:
-            driver.find_element(By.XPATH, "//input[@autocomplete='given-name']").send_keys(test_name)
-            driver.find_element(By.XPATH, "//input[@type='email']").send_keys(unique_email)
-            driver.find_element(By.XPATH, "//input[@type='password']").send_keys(test_pw)
-            driver.find_element(By.XPATH, "//button[@type='submit']").click()
+            _wait_hydrated(driver, wait)
+            name_in = wait.until(EC.element_to_be_clickable((By.XPATH, "//input[@autocomplete='given-name']")))
+            name_in.clear()
+            name_in.send_keys(test_name)
+            email_in = driver.find_element(By.XPATH, "//input[@type='email']")
+            email_in.clear()
+            email_in.send_keys(unique_email)
+            pw_in = driver.find_element(By.XPATH, "//input[@type='password']")
+            pw_in.clear()
+            pw_in.send_keys(test_pw)
+            submit_btn = wait.until(EC.element_to_be_clickable((By.XPATH, "//button[@type='submit']")))
+            driver.execute_script("arguments[0].scrollIntoView({block: 'center'});", submit_btn)
+            submit_btn.click()
             wait.until(lambda d: "/dashboard" in d.current_url)
 
         record(83, "Signup Page", "test_083_signup_registers_user_and_redirects_dashboard", perform_signup)
@@ -165,6 +189,7 @@ def run_tests() -> int:
         # ── 4. Dashboard Page (36 checks) ──
         wait.until(lambda d: "/dashboard" in d.current_url)
         _wait_text(driver, wait, "Welcome to PCOSense")
+        wait.until(EC.presence_of_element_located((By.XPATH, "//header//a[@href='/profile']")))
         dash_checks: list[tuple[str, Callable[[], None]]] = [
             ("test_109_dashboard_authenticated_url", lambda: assert_true("/dashboard" in driver.current_url)),
             ("test_110_dashboard_title_matches", lambda: assert_true("Dashboard" in driver.title)),
@@ -182,6 +207,7 @@ def run_tests() -> int:
         driver.get(f"{TARGET_URL}/analyze")
         wait.until(lambda d: "/analyze" in d.current_url)
         _wait_text(driver, wait, "Analyze Lab Metrics")
+        _wait_hydrated(driver, wait)
 
         record(145, "Analyze Page", "test_145_analyze_heading_visible", lambda: assert_true(_has_text(driver, "Analyze Lab Metrics")))
         record(146, "Analyze Page", "test_146_analyze_upload_tab_visible", lambda: assert_true(_has_text(driver, "Upload Document")))
@@ -223,14 +249,17 @@ def run_tests() -> int:
         driver.get(f"{TARGET_URL}/wellness")
         wait.until(lambda d: "/wellness" in d.current_url)
         _wait_text(driver, wait, "Wellness Plan")
+        _wait_hydrated(driver, wait)
 
         def test_wellness_tabs_and_chat() -> None:
             for tab_name in ("Nutrition", "Activity", "Lifestyle"):
                 btn = wait.until(EC.element_to_be_clickable((By.XPATH, f"//button[contains(., '{tab_name}')]")))
+                driver.execute_script("arguments[0].scrollIntoView({block: 'center'});", btn)
                 btn.click()
             chat_in = wait.until(EC.presence_of_element_located((By.XPATH, "//input[@placeholder='Ask about your workout, meal plans...']")))
+            driver.execute_script("arguments[0].scrollIntoView({block: 'center'});", chat_in)
             chat_in.send_keys("Explain my LH:FSH ratio")
-            send_btn = wait.until(EC.element_to_be_clickable((By.XPATH, "//button[@aria-label='Send wellness message']")))
+            send_btn = wait.until(EC.element_to_be_clickable((By.XPATH, "//button[@aria-label='Send wellness message' and not(@disabled)]")))
             driver.execute_script("arguments[0].scrollIntoView({block: 'center'});", send_btn)
             send_btn.click()
             _wait_text(driver, wait, "pituitary gland")
@@ -246,6 +275,8 @@ def run_tests() -> int:
         driver.get(f"{TARGET_URL}/profile")
         wait.until(lambda d: "/profile" in d.current_url)
         _wait_text(driver, wait, "User Profile")
+        _wait_hydrated(driver, wait)
+        _wait_text(driver, wait, unique_email)
 
         record(253, "Profile Page", "test_253_profile_heading_visible", lambda: assert_true(_has_text(driver, "User Profile")))
         record(254, "Profile Page", "test_254_profile_user_email_displayed", lambda: assert_true(_has_text(driver, unique_email)))
@@ -255,8 +286,7 @@ def run_tests() -> int:
 
         def perform_logout() -> None:
             logout_btn = wait.until(EC.element_to_be_clickable((By.XPATH, "//button[contains(., 'Logout')]")))
-            driver.execute_script("arguments[0].scrollIntoView({block: 'center'});", logout_btn)
-            logout_btn.click()
+            driver.execute_script("arguments[0].scrollIntoView({block: 'center'}); arguments[0].click();", logout_btn)
             wait.until(lambda d: not d.execute_script("return !!localStorage.getItem('userToken')"))
 
         record(258, "Profile Page", "test_258_profile_logout_clears_session", perform_logout)
@@ -267,6 +297,7 @@ def run_tests() -> int:
         driver.get(f"{TARGET_URL}/login")
         wait.until(EC.presence_of_element_located((By.XPATH, "//input[@type='email']")))
         _wait_text(driver, wait, "Welcome back")
+        _wait_hydrated(driver, wait)
 
         record(288, "Login Page", "test_288_login_route_loaded", lambda: assert_true("/login" in driver.current_url))
         record(289, "Login Page", "test_289_login_heading_visible", lambda: assert_true(_has_text(driver, "Welcome back")))
@@ -275,9 +306,12 @@ def run_tests() -> int:
         record(292, "Login Page", "test_292_login_badges_hipaa_clinician_visible", lambda: assert_true(_has_text(driver, "HIPAA-aware") and _has_text(driver, "Clinician-reviewed")))
 
         def perform_login() -> None:
+            _wait_hydrated(driver, wait)
             driver.find_element(By.XPATH, "//input[@type='email']").send_keys(unique_email)
             driver.find_element(By.XPATH, "//input[@type='password']").send_keys(test_pw)
-            driver.find_element(By.XPATH, "//button[@type='submit']").click()
+            submit_btn = wait.until(EC.element_to_be_clickable((By.XPATH, "//button[@type='submit']")))
+            driver.execute_script("arguments[0].scrollIntoView({block: 'center'});", submit_btn)
+            submit_btn.click()
             wait.until(lambda d: "/dashboard" in d.current_url)
 
         record(293, "Login Page", "test_293_login_valid_credentials_redirects_dashboard", perform_login)
@@ -313,6 +347,10 @@ def run_tests() -> int:
                 "Error Details": err if not ok else "None - test passed successfully.",
             })
 
+    except Exception as outer_exc:
+        cur_url = driver.current_url if driver else "no-driver"
+        print(f"❌ Fatal Selenium suite error at {cur_url}: {type(outer_exc).__name__}: {outer_exc}")
+        raise
     finally:
         if driver:
             driver.quit()
@@ -360,11 +398,13 @@ def assert_true(cond: bool, msg: str = "Assertion failed") -> None:
 
 
 def toggle_pw_and_restore(driver: webdriver.Chrome) -> None:
-    btn = driver.find_element(By.XPATH, "//button[@aria-label='Toggle password']")
+    wait = WebDriverWait(driver, 10)
+    btn = wait.until(EC.element_to_be_clickable((By.XPATH, "//button[@aria-label='Toggle password']")))
+    driver.execute_script("arguments[0].scrollIntoView({block: 'center'});", btn)
     btn.click()
-    assert_true(len(driver.find_elements(By.XPATH, "//input[@autocomplete='new-password' and @type='text']")) == 1)
+    wait.until(lambda d: len(d.find_elements(By.XPATH, "//input[@autocomplete='new-password' and @type='text']")) == 1)
     btn.click()
-    assert_true(len(driver.find_elements(By.XPATH, "//input[@autocomplete='new-password' and @type='password']")) == 1)
+    wait.until(lambda d: len(d.find_elements(By.XPATH, "//input[@autocomplete='new-password' and @type='password']")) == 1)
 
 
 def _http_status(url: str) -> int:
