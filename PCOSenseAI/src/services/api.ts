@@ -1,6 +1,19 @@
 import { Report } from '../store/mockData';
 import { API_BASE_URL, Msg } from '../store/AppContext';
 
+let activeAuthToken: string | null = null;
+
+export function setApiAuthToken(token: string | null) {
+  activeAuthToken = token;
+}
+
+function authHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  if (activeAuthToken) {
+    return { ...extra, Authorization: `Bearer ${activeAuthToken}` };
+  }
+  return extra;
+}
+
 // ── Mapper: Transforms Backend Calculated Output to visual Mobile State ──
 export function mapBackendToReport(b: any): Report {
   const phenotypeLetter = b.phenotype.includes('A') 
@@ -86,7 +99,7 @@ export function mapBackendToReport(b: any): Report {
 export async function fetchAnalysis(payload: any): Promise<Report> {
   const response = await fetch(`${API_BASE_URL}/api/analyze`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(payload)
   });
   
@@ -113,9 +126,9 @@ export async function uploadMedicalReport(fileUri: string, fileName: string, fil
   const response = await fetch(`${API_BASE_URL}/api/upload`, {
     method: 'POST',
     body: formData,
-    headers: {
+    headers: authHeaders({
       'Content-Type': 'multipart/form-data'
-    }
+    })
   });
 
   if (!response.ok) {
@@ -146,7 +159,7 @@ export async function postChatMessage(query: string, history: Msg[], patientRepo
 
   const response = await fetch(`${API_BASE_URL}/api/chat`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({
       message: query,
       history: history,

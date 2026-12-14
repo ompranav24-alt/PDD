@@ -9,6 +9,7 @@ SECURITY_FINDINGS: list[dict[str, Any]] = [
     {
         "finding_id": "FIND-001",
         "severity": "Critical",
+        "status": "Remediated",
         "vulnerability_type": "Hardcoded JWT Signing Secret",
         "cwe": "CWE-798 / CWE-321",
         "owasp": "A02:2021 Cryptographic Failures; A07:2021 Identification & Authentication Failures",
@@ -24,6 +25,7 @@ SECURITY_FINDINGS: list[dict[str, Any]] = [
     {
         "finding_id": "FIND-002",
         "severity": "Critical",
+        "status": "Remediated",
         "vulnerability_type": "Missing Authentication & Authorization on Clinical/AI Endpoints",
         "cwe": "CWE-306 / CWE-862",
         "owasp": "A01:2021 Broken Access Control; A07:2021 Identification & Authentication Failures",
@@ -39,6 +41,7 @@ SECURITY_FINDINGS: list[dict[str, Any]] = [
     {
         "finding_id": "FIND-003",
         "severity": "High",
+        "status": "Remediated",
         "vulnerability_type": "Weak Unsalted SHA-256 Password Hashing & Non-Constant-Time Comparison",
         "cwe": "CWE-916 / CWE-759",
         "owasp": "A02:2021 Cryptographic Failures",
@@ -99,6 +102,7 @@ SECURITY_FINDINGS: list[dict[str, Any]] = [
     {
         "finding_id": "FIND-007",
         "severity": "High",
+        "status": "Remediated",
         "vulnerability_type": "Non-Expiring JWT Tokens Without Revocation Support",
         "cwe": "CWE-613",
         "owasp": "A07:2021 Identification & Authentication Failures",

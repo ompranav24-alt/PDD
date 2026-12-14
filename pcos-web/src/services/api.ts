@@ -1,6 +1,16 @@
 import { Report } from "../lib/mockData";
 import { API_BASE_URL, Msg } from "../store/AppContext";
 
+function authHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  if (typeof window !== "undefined") {
+    const token = localStorage.getItem("userToken");
+    if (token) {
+      return { ...extra, Authorization: `Bearer ${token}` };
+    }
+  }
+  return extra;
+}
+
 // ── Mapper: Transforms Backend Calculated Output to visual State ──
 export function mapBackendToReport(b: any): Report {
   const phenotypeLetter = b.phenotype.includes("A") 
@@ -86,7 +96,7 @@ export function mapBackendToReport(b: any): Report {
 export async function fetchAnalysis(payload: any): Promise<Report> {
   const response = await fetch(`${API_BASE_URL}/api/analyze`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify(payload)
   });
   
@@ -106,6 +116,7 @@ export async function uploadMedicalReport(file: File): Promise<Report> {
 
   const response = await fetch(`${API_BASE_URL}/api/upload`, {
     method: "POST",
+    headers: authHeaders(),
     body: formData
   });
 
@@ -162,7 +173,7 @@ export async function postChatMessage(query: string, history: Msg[], patientRepo
 
   const response = await fetch(`${API_BASE_URL}/api/chat`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({
       message: query,
       history: history,

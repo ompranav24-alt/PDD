@@ -200,9 +200,11 @@ def write_backend_inventory(out_dir: Path, stack: dict[str, Any], endpoints: lis
 def write_security_review(out_dir: Path) -> None:
     sections = ["# Backend Security Review & SAST/DAST Findings\n"]
     for f in SECURITY_FINDINGS:
+        st = f.get("status", "Open")
         sections.append(
-            f"## {f['finding_id']}: {f['vulnerability_type']} ({f['severity']})\n\n"
+            f"## {f['finding_id']}: {f['vulnerability_type']} ({f['severity']} — {st})\n\n"
             f"- **Severity:** {f['severity']}\n"
+            f"- **Status:** {st}\n"
             f"- **Vulnerability Type:** {f['vulnerability_type']}\n"
             f"- **CWE Mapping:** {f['cwe']}\n"
             f"- **OWASP Top 10 Mapping:** {f['owasp']}\n"
@@ -219,11 +221,13 @@ def write_security_review(out_dir: Path) -> None:
 
 
 def write_executive_summary(out_dir: Path, endpoints: list[dict[str, Any]], cases: list[dict[str, str]]) -> None:
-    counts = Counter(f["severity"] for f in SECURITY_FINDINGS)
+    open_findings = [f for f in SECURITY_FINDINGS if f.get("status", "Open") != "Remediated"]
+    remediated_count = len(SECURITY_FINDINGS) - len(open_findings)
+    counts = Counter(f["severity"] for f in open_findings)
     score = max(0, 100 - (counts["Critical"] * 18 + counts["High"] * 7 + counts["Medium"] * 3 + counts["Low"] * 1))
     rating = "Critical" if counts["Critical"] > 0 else ("High" if counts["High"] > 0 else "Medium")
     top_10 = "\n".join(
-        f"{idx}. **{f['finding_id']} ({f['severity']}) — {f['vulnerability_type']}** (`{f['file_path']}`)"
+        f"{idx}. **{f['finding_id']} ({f['severity']} · {f.get('status', 'Open')}) — {f['vulnerability_type']}** (`{f['file_path']}`)"
         for idx, f in enumerate(SECURITY_FINDINGS[:10], 1)
     )
     content = f"""# Executive Summary
@@ -233,13 +237,13 @@ def write_executive_summary(out_dir: Path, endpoints: list[dict[str, Any]], case
 **Total Endpoints Audited:** {len(endpoints)}  
 **Total Structured Test Cases:** {len(cases)}  
 
-## Total Findings
+## Total Open Findings (After Remediations: {remediated_count} Fixed)
 
 - **Critical:** {counts['Critical']}
 - **High:** {counts['High']}
 - **Medium:** {counts['Medium']}
 - **Low:** {counts['Low']}
-- **Total:** {len(SECURITY_FINDINGS)}
+- **Total Open:** {len(open_findings)} ({remediated_count} Remediated)
 
 ## Top 10 Risks
 
@@ -606,10 +610,10 @@ def write_excel_workbooks(
     # Sheet 1: Security Findings
     ws1 = f_wb.active
     ws1.title = "Security Findings"
-    _style_sheet(ws1, ["Finding ID", "Severity", "Vulnerability Type", "CWE", "OWASP", "File Path", "Endpoint", "Description", "Remediation"])
+    _style_sheet(ws1, ["Finding ID", "Severity", "Status", "Vulnerability Type", "CWE", "OWASP", "File Path", "Endpoint", "Description", "Remediation"])
     for f in SECURITY_FINDINGS:
         ws1.append([
-            f["finding_id"], f["severity"], f["vulnerability_type"], f["cwe"],
+            f["finding_id"], f["severity"], f.get("status", "Open"), f["vulnerability_type"], f["cwe"],
             f["owasp"], f["file_path"], f["endpoint"], f["description"], f["remediation"],
         ])
         fill = SEV_FILLS.get(f["severity"])
@@ -645,16 +649,18 @@ def write_excel_workbooks(
     # Sheet 5: Risk Summary
     ws5 = f_wb.create_sheet("Risk Summary")
     _style_sheet(ws5, ["Metric", "Value"])
-    counts = Counter(f["severity"] for f in SECURITY_FINDINGS)
+    open_findings = [f for f in SECURITY_FINDINGS if f.get("status", "Open") != "Remediated"]
+    counts = Counter(f["severity"] for f in open_findings)
     score = max(0, 100 - (counts["Critical"] * 18 + counts["High"] * 7 + counts["Medium"] * 3 + counts["Low"] * 1))
     for k, v in [
-        ("Critical Findings", counts["Critical"]),
-        ("High Findings", counts["High"]),
-        ("Medium Findings", counts["Medium"]),
-        ("Low Findings", counts["Low"]),
-        ("Total Findings", len(SECURITY_FINDINGS)),
+        ("Open Critical Findings", counts["Critical"]),
+        ("Open High Findings", counts["High"]),
+        ("Open Medium Findings", counts["Medium"]),
+        ("Open Low Findings", counts["Low"]),
+        ("Remediated Findings", len(SECURITY_FINDINGS) - len(open_findings)),
+        ("Total Cataloged Findings", len(SECURITY_FINDINGS)),
         ("Overall Security Score (/100)", score),
-        ("Risk Rating", "Critical" if counts["Critical"] > 0 else "High"),
+        ("Risk Rating", "Critical" if counts["Critical"] > 0 else ("High" if counts["High"] > 0 else "Medium")),
         ("Total Endpoints Audited", len(endpoints)),
         ("Total Structured Test Cases", len(cases)),
     ]:
@@ -708,8 +714,8 @@ def main() -> int:
     write_load_scripts(out_dir)
     write_excel_workbooks(out_dir, endpoints, deps, cases)
 
-    critical_count = sum(1 for f in SECURITY_FINDINGS if f["severity"] == "Critical")
-    print(f"Generated 12 deliverables in {out_dir} ({len(endpoints)} endpoints, {len(cases)} test cases, {critical_count} Critical findings).")
+    critical_count = sum(1 for f in SECURITY_FINDINGS if f["severity"] == "Critical" and f.get("status", "Open") != "Remediated")
+    print(f"Generated 12 deliverables in {out_dir} ({len(endpoints)} endpoints, {len(cases)} test cases, {critical_count} Open Critical findings).")
     if args.fail_on_critical and critical_count > 0:
         print(f"GATE FAILED: {critical_count} Critical vulnerabilities detected.", file=sys.stderr)
         return 1

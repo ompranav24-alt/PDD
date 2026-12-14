@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, ReactNode } from 'react';
 import { mockReport, Report } from './mockData';
+import { setApiAuthToken } from '../services/api';
 
 export type Msg = { role: 'user' | 'assistant'; content: string };
 
@@ -103,6 +104,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       });
       const data = await response.json();
       if (response.ok && data.success) {
+        setApiAuthToken(data.token);
         setUserToken(data.token);
         setUserProfile({
           name: data.user.name,
@@ -149,6 +151,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   };
 
   const logout = () => {
+    setApiAuthToken(null);
     setUserToken(null);
     setUserProfile(null);
     setCurrentScreen('Login');

@@ -1,9 +1,10 @@
 import os
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
+from app.routers.auth import get_current_user
 from app.schemas import ChatConversation, ChatMessage
 from typing import List
 
-router = APIRouter(prefix="/api", tags=["Chat"])
+router = APIRouter(prefix="/api", tags=["Chat"], dependencies=[Depends(get_current_user)])
 
 # ── Canned Offline Mocks ──────────────────────────────────────────────
 MOCK_RESPONSES = {

@@ -1,7 +1,8 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from typing import Dict, Any, List
+from app.routers.auth import get_current_user
 
-router = APIRouter(prefix="/api/wellness", tags=["Wellness"])
+router = APIRouter(prefix="/api/wellness", tags=["Wellness"], dependencies=[Depends(get_current_user)])
 
 @router.get("/nutrition", response_model=Dict[str, Any])
 def get_nutrition_guide(phenotype: str = "Classic"):

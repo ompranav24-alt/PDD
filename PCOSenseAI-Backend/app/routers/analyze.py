@@ -1,13 +1,14 @@
 import os
 import json
-from fastapi import APIRouter, HTTPException, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from google import genai
 from google.genai import types
 from pydantic import ValidationError
+from app.routers.auth import get_current_user
 from app.schemas import LabDataUpload, AnalysisResponse, PatientInfo, ContributorItem, DiagnosticMetrics, ManagementArea
 from typing import List
 
-router = APIRouter(prefix="/api", tags=["Analysis"])
+router = APIRouter(prefix="/api", tags=["Analysis"], dependencies=[Depends(get_current_user)])
 
 @router.post("/analyze", response_model=AnalysisResponse)
 def analyze_lab_data(data: LabDataUpload):

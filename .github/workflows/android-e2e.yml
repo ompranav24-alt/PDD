@@ -105,7 +105,7 @@ jobs:
           python -c "from pathlib import Path; p=Path('android/app/src/main/AndroidManifest.xml'); s=p.read_text(); p.write_text(s if 'usesCleartextTraffic' in s else s.replace('<application ', '<application android:usesCleartextTraffic=\"true\" ', 1))"
           cd android
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
+          ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
           ls -lh app/build/outputs/apk/release/app-release.apk
 
       # Enable KVM permissions for hardware-accelerated Android Emulator

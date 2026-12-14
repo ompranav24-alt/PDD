@@ -190,9 +190,17 @@ async def run_load_test(
     error_samples: list[str] = []
 
     async with httpx.AsyncClient(base_url=base_url, limits=limits, timeout=timeout) as client:
-        # Warmup / health probe before starting timed load
+        # Warmup / health probe + obtain Bearer JWT for protected API routes
         probe = await client.get("/")
         probe.raise_for_status()
+
+        load_email = f"loadtest_{int(time.time())}@pcosense.app"
+        load_pw = "LoadTestPass123!"
+        await client.post("/api/auth/signup", json={"name": "Load Tester", "email": load_email, "password": load_pw})
+        login_resp = await client.post("/api/auth/login", json={"email": load_email, "password": load_pw})
+        login_resp.raise_for_status()
+        token = login_resp.json()["token"]
+        client.headers.update({"Authorization": f"Bearer {token}"})
 
         start_time = time.perf_counter()
         stop_at = start_time + duration_seconds
