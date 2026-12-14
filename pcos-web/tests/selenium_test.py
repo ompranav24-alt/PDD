@@ -48,6 +48,17 @@ def _wait_hydrated(driver: webdriver.Chrome, wait: WebDriverWait) -> None:
     ))
 
 
+def _scroll_reveal(driver: webdriver.Chrome) -> None:
+    """Scroll through the page so whileInView / IntersectionObserver reveals become visible."""
+    total_h = driver.execute_script("return document.body.scrollHeight || 1200;")
+    for frac in (0.35, 0.7, 1.0):
+        driver.execute_script(f"window.scrollTo(0, {int(total_h * frac)});")
+        time.sleep(0.25)
+    time.sleep(0.6)
+    driver.execute_script("window.scrollTo(0, 0);")
+    time.sleep(0.15)
+
+
 def _create_driver() -> webdriver.Chrome:
     opts = Options()
     opts.add_argument("--headless=new")
@@ -82,8 +93,8 @@ def run_tests() -> int:
             fn()
         except Exception as exc:
             status = "FAILED"
-            err_msg = str(exc)
-            print(f"   [FAILED] Web E2E #{no}: [{category}] -> {name}: {exc}")
+            err_msg = f"{type(exc).__name__}: {exc}"
+            print(f"   [FAILED] Web E2E #{no}: [{category}] -> {name}: {err_msg}", flush=True)
         elapsed = round(time.perf_counter() - t0, 4)
         details.append({
             "No.": no,
@@ -107,6 +118,8 @@ def run_tests() -> int:
         wait.until(EC.presence_of_element_located((By.TAG_NAME, "header")))
         _wait_text(driver, wait, "PCOSense")
         _wait_hydrated(driver, wait)
+        wait.until(EC.visibility_of_element_located((By.TAG_NAME, "h1")))
+        _scroll_reveal(driver)
 
         landing_checks: list[tuple[str, Callable[[], None]]] = [
             ("test_001_landing_title_contains_pcosense", lambda: assert_true("PCOSense" in driver.title, f"Title was {driver.title}")),
@@ -178,8 +191,7 @@ def run_tests() -> int:
             pw_in.clear()
             pw_in.send_keys(test_pw)
             submit_btn = wait.until(EC.element_to_be_clickable((By.XPATH, "//button[@type='submit']")))
-            driver.execute_script("arguments[0].scrollIntoView({block: 'center'});", submit_btn)
-            submit_btn.click()
+            driver.execute_script("arguments[0].scrollIntoView({block: 'center'}); arguments[0].click();", submit_btn)
             wait.until(lambda d: "/dashboard" in d.current_url)
 
         record(83, "Signup Page", "test_083_signup_registers_user_and_redirects_dashboard", perform_signup)
@@ -216,9 +228,8 @@ def run_tests() -> int:
 
         def switch_and_submit_manual() -> None:
             manual_btn = wait.until(EC.element_to_be_clickable((By.XPATH, "//button[contains(., 'Manual Lab Entry')]")))
-            manual_btn.click()
-            wait.until(EC.presence_of_element_located((By.XPATH, "//button[contains(., 'Run Diagnostics Analysis')]")))
-            submit = driver.find_element(By.XPATH, "//button[contains(., 'Run Diagnostics Analysis')]")
+            driver.execute_script("arguments[0].scrollIntoView({block: 'center'}); arguments[0].click();", manual_btn)
+            submit = wait.until(EC.element_to_be_clickable((By.XPATH, "//button[contains(., 'Run Diagnostics Analysis')]")))
             driver.execute_script("arguments[0].scrollIntoView({block: 'center'});", submit)
             time.sleep(0.3)
             driver.execute_script("arguments[0].click();", submit)
@@ -231,6 +242,8 @@ def run_tests() -> int:
         # ── 6. Report Page (36 checks) ──
         wait.until(lambda d: "/report" in d.current_url)
         _wait_text(driver, wait, "Your Report")
+        _scroll_reveal(driver)
+        _wait_text(driver, wait, "Monitoring Schedule")
         report_checks: list[tuple[str, Callable[[], None]]] = [
             ("test_181_report_route_active", lambda: assert_true("/report" in driver.current_url)),
             ("test_182_report_title_matches", lambda: assert_true("Report" in driver.title)),
@@ -254,14 +267,12 @@ def run_tests() -> int:
         def test_wellness_tabs_and_chat() -> None:
             for tab_name in ("Nutrition", "Activity", "Lifestyle"):
                 btn = wait.until(EC.element_to_be_clickable((By.XPATH, f"//button[contains(., '{tab_name}')]")))
-                driver.execute_script("arguments[0].scrollIntoView({block: 'center'});", btn)
-                btn.click()
+                driver.execute_script("arguments[0].scrollIntoView({block: 'center'}); arguments[0].click();", btn)
             chat_in = wait.until(EC.presence_of_element_located((By.XPATH, "//input[@placeholder='Ask about your workout, meal plans...']")))
             driver.execute_script("arguments[0].scrollIntoView({block: 'center'});", chat_in)
             chat_in.send_keys("Explain my LH:FSH ratio")
             send_btn = wait.until(EC.element_to_be_clickable((By.XPATH, "//button[@aria-label='Send wellness message' and not(@disabled)]")))
-            driver.execute_script("arguments[0].scrollIntoView({block: 'center'});", send_btn)
-            send_btn.click()
+            driver.execute_script("arguments[0].scrollIntoView({block: 'center'}); arguments[0].click();", send_btn)
             _wait_text(driver, wait, "pituitary gland")
 
         record(217, "Wellness & Chat", "test_217_wellness_heading_visible", lambda: assert_true(_has_text(driver, "Wellness Plan")))
@@ -277,6 +288,8 @@ def run_tests() -> int:
         _wait_text(driver, wait, "User Profile")
         _wait_hydrated(driver, wait)
         _wait_text(driver, wait, unique_email)
+        _scroll_reveal(driver)
+        _wait_text(driver, wait, "Analysis History")
 
         record(253, "Profile Page", "test_253_profile_heading_visible", lambda: assert_true(_has_text(driver, "User Profile")))
         record(254, "Profile Page", "test_254_profile_user_email_displayed", lambda: assert_true(_has_text(driver, unique_email)))
@@ -310,8 +323,7 @@ def run_tests() -> int:
             driver.find_element(By.XPATH, "//input[@type='email']").send_keys(unique_email)
             driver.find_element(By.XPATH, "//input[@type='password']").send_keys(test_pw)
             submit_btn = wait.until(EC.element_to_be_clickable((By.XPATH, "//button[@type='submit']")))
-            driver.execute_script("arguments[0].scrollIntoView({block: 'center'});", submit_btn)
-            submit_btn.click()
+            driver.execute_script("arguments[0].scrollIntoView({block: 'center'}); arguments[0].click();", submit_btn)
             wait.until(lambda d: "/dashboard" in d.current_url)
 
         record(293, "Login Page", "test_293_login_valid_credentials_redirects_dashboard", perform_login)
@@ -400,10 +412,9 @@ def assert_true(cond: bool, msg: str = "Assertion failed") -> None:
 def toggle_pw_and_restore(driver: webdriver.Chrome) -> None:
     wait = WebDriverWait(driver, 10)
     btn = wait.until(EC.element_to_be_clickable((By.XPATH, "//button[@aria-label='Toggle password']")))
-    driver.execute_script("arguments[0].scrollIntoView({block: 'center'});", btn)
-    btn.click()
+    driver.execute_script("arguments[0].scrollIntoView({block: 'center'}); arguments[0].click();", btn)
     wait.until(lambda d: len(d.find_elements(By.XPATH, "//input[@autocomplete='new-password' and @type='text']")) == 1)
-    btn.click()
+    driver.execute_script("arguments[0].click();", btn)
     wait.until(lambda d: len(d.find_elements(By.XPATH, "//input[@autocomplete='new-password' and @type='password']")) == 1)
 
 
