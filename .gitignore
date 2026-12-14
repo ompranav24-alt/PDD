@@ -3,6 +3,7 @@ __pycache__/
 .pytest_cache/
 .venv/
 Test Results/
+Selenium Test Results/
 gh-pages-site/
 downloaded-results/
 artifacts/

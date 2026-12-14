@@ -60,7 +60,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:type", content: "website" },
     ],
     links: [
-      { rel: "icon", type: "image/png", href: "/favicon.png" },
+      { rel: "icon", type: "image/png", href: `${import.meta.env.BASE_URL}favicon.png` },
       { rel: "stylesheet", href: appCss },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "" },
@@ -118,7 +118,7 @@ function NavBar() {
       <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
         {/* Logo */}
         <Link to={userToken ? "/dashboard" : "/"} className="flex items-center gap-2">
-          <img src="/icon.png" alt="PCOSense Logo" className="h-8 w-8 rounded-lg object-contain" />
+          <img src={`${import.meta.env.BASE_URL}icon.png`} alt="PCOSense Logo" className="h-8 w-8 rounded-lg object-contain" />
           <span className="font-display text-xl font-semibold tracking-tight text-foreground">
             PCOSense
           </span>
@@ -315,7 +315,7 @@ function Footer() {
       <div className="mx-auto max-w-6xl px-6 grid grid-cols-1 md:grid-cols-4 gap-8">
         <div className="md:col-span-2">
           <div className="flex items-center gap-2">
-            <img src="/icon.png" alt="PCOSense Logo" className="h-6 w-6 rounded object-contain" />
+            <img src={`${import.meta.env.BASE_URL}icon.png`} alt="PCOSense Logo" className="h-6 w-6 rounded object-contain" />
             <span className="font-display text-lg font-semibold text-foreground">PCOSense</span>
           </div>
           <p className="mt-3 text-xs text-muted-foreground max-w-sm leading-relaxed">

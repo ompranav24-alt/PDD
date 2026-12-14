@@ -1,0 +1,109 @@
+name: Deploy PCOSense Web to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "pcos-web/**"
+      - ".github/workflows/deploy-web.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  build-and-deploy-web:
+    name: Build pcos-web Static SPA & Publish to gh-pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v5
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: pcos-web/package-lock.json
+
+      - name: Install pcos-web Dependencies
+        run: |
+          cd pcos-web
+          npm ci --legacy-peer-deps || npm install --legacy-peer-deps
+
+      - name: Build Static SPA for GitHub Pages
+        env:
+          GITHUB_PAGES: "true"
+          VITE_BASE_PATH: /PDD/
+        run: |
+          cd pcos-web
+          npm run build
+          mkdir -p ../web-dist
+          if [ -d "dist/client" ]; then
+            cp -r dist/client/. ../web-dist/
+          elif [ -d ".output/public" ]; then
+            cp -r .output/public/. ../web-dist/
+          else
+            echo "Could not find static build output directory"
+            ls -la
+            exit 1
+          fi
+          cd ../web-dist
+          if [ ! -f "index.html" ] && [ -f "_shell.html" ]; then
+            cp _shell.html index.html
+          fi
+          if [ -f "index.html" ]; then
+            cp index.html 404.html
+          fi
+          touch .nojekyll
+          ls -la
+
+      - name: Checkout or Initialize gh-pages Branch
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" gh-pages; then
+            git clone --branch gh-pages --single-branch "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" gh-pages-site
+          else
+            mkdir -p gh-pages-site
+            cd gh-pages-site
+            git init -b gh-pages
+            git remote add origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
+          fi
+
+      - name: Merge Built Web App into gh-pages (Preserving QA Reports)
+        run: |
+          mkdir -p gh-pages-site
+          # Preserve existing reports/ folder while refreshing web app root
+          if [ -d "gh-pages-site/reports" ]; then
+            mv gh-pages-site/reports ./preserved-reports
+          fi
+          find gh-pages-site -mindepth 1 -maxdepth 1 ! -name '.git' -exec rm -rf {} +
+          cp -r web-dist/. gh-pages-site/
+          if [ -d "./preserved-reports" ]; then
+            mv ./preserved-reports gh-pages-site/reports
+          fi
+
+      - name: Push Web App to gh-pages
+        run: |
+          cd gh-pages-site
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes to deploy."
+          else
+            git commit -m "Deploy pcos-web static build (${{ github.sha }})"
+            git push -u origin gh-pages
+          fi
+
+      - name: Publish Web Deployment Summary
+        run: |
+          OWNER="${{ github.repository_owner }}"
+          REPO="${{ github.event.repository.name }}"
+          echo "# PCOSense Web Deployment" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Branch Published:** \`gh-pages\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Target GitHub Pages URL:** https://${OWNER}.github.io/${REPO}/" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Note:** Ensure **Settings -> Pages -> Branch** is set to **\`gh-pages\` / \`(root)\`** to serve the live React web app directly." >> "$GITHUB_STEP_SUMMARY"

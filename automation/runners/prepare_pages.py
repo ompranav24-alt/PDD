@@ -109,10 +109,15 @@ def main() -> int:
         shutil.copy2(json_file, dest / "execution-results.json")
         copy_tree_contents(results_dir / "Excel", dest / "excel")
 
-    (pages_dir / "index.html").write_text(
+    (reports_root / "index.html").write_text(
         build_root_index(history, str(meta.get("github_repo", "ompranav24-alt/PDD"))),
         encoding="utf-8",
     )
+    if not (pages_dir / "index.html").exists():
+        (pages_dir / "index.html").write_text(
+            build_root_index(history, str(meta.get("github_repo", "ompranav24-alt/PDD"))),
+            encoding="utf-8",
+        )
     (pages_dir / ".nojekyll").write_text("", encoding="utf-8")
     print(f"Prepared GitHub Pages bundle in {pages_dir} (build {format_build_folder(build_num)})")
     return 0
