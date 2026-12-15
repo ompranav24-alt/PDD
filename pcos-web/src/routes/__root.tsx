@@ -10,6 +10,7 @@ import {
 import { useState } from "react";
 import { Sparkles, User, LogOut, Menu, X } from "lucide-react";
 import { AppProvider, useAppContext } from "@/store/AppContext";
+import { CompanionProvider, useCompanion } from "@/store/CompanionContext";
 import { Toaster } from "sonner";
 
 import appCss from "../styles.css?url";
@@ -90,19 +91,57 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <AppProvider>
-        <RootLayoutInner />
+        <CompanionProvider>
+          <RootLayoutInner />
+        </CompanionProvider>
       </AppProvider>
     </QueryClientProvider>
   );
 }
 
 function RootLayoutInner() {
+  const { isPinLocked, unlockWithPin } = useCompanion();
+  const [pinEntry, setPinEntry] = useState("");
+  const [pinError, setPinError] = useState("");
+
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
       <Toaster position="top-right" richColors />
       <NavBar />
       <div className="flex-1">
-        <Outlet />
+        {isPinLocked ? (
+          <main className="mx-auto max-w-md px-6 py-20 text-center">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!unlockWithPin(pinEntry)) {
+                  setPinError("Incorrect PIN");
+                } else {
+                  setPinError("");
+                  setPinEntry("");
+                }
+              }}
+              className="glass shadow-card rounded-3xl p-8 border border-glass-border space-y-4"
+            >
+              <h1 className="font-display text-2xl font-medium">Privacy Lock Enabled</h1>
+              <p className="text-xs text-muted-foreground">Enter your 4-digit PIN to view your PCOSense / PMOS logs.</p>
+              <input
+                type="password"
+                maxLength={4}
+                value={pinEntry}
+                onChange={(e) => setPinEntry(e.target.value)}
+                placeholder="4-digit PIN"
+                className="w-40 mx-auto block text-center rounded-xl border border-glass-border bg-glass px-4 py-2 text-base tracking-[0.4em]"
+              />
+              {pinError && <p className="text-xs text-destructive">{pinError}</p>}
+              <button type="submit" className="rounded-pill px-6 py-2 text-xs font-semibold text-primary-foreground cursor-pointer" style={{ background: "var(--gradient-rose-gold)" }}>
+                Unlock
+              </button>
+            </form>
+          </main>
+        ) : (
+          <Outlet />
+        )}
       </div>
       <Footer />
     </div>
@@ -125,23 +164,38 @@ function NavBar() {
         </Link>
 
         {/* Desktop Navigation */}
-        <nav className="hidden md:flex items-center gap-8">
+        <nav className="hidden lg:flex items-center gap-5">
           {userToken ? (
             <>
-              <Link to="/" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors [&.active]:text-foreground [&.active]:font-semibold" activeOptions={{ exact: true }}>
+              <Link to="/" className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors [&.active]:text-foreground [&.active]:font-semibold" activeOptions={{ exact: true }}>
                 Home
               </Link>
-              <Link to="/dashboard" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors [&.active]:text-foreground [&.active]:font-semibold">
+              <Link to="/dashboard" className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors [&.active]:text-foreground [&.active]:font-semibold">
                 Dashboard
               </Link>
-              <Link to="/analyze" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors [&.active]:text-foreground [&.active]:font-semibold">
+              <Link to="/track" className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors [&.active]:text-foreground [&.active]:font-semibold">
+                Track
+              </Link>
+              <Link to="/insights" className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors [&.active]:text-foreground [&.active]:font-semibold">
+                Insights
+              </Link>
+              <Link to="/learn" className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors [&.active]:text-foreground [&.active]:font-semibold">
+                Learn
+              </Link>
+              <Link to="/care" className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors [&.active]:text-foreground [&.active]:font-semibold">
+                My Care
+              </Link>
+              <Link to="/analyze" className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors [&.active]:text-foreground [&.active]:font-semibold">
                 Analyze
               </Link>
-              <Link to="/wellness" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors [&.active]:text-foreground [&.active]:font-semibold">
+              <Link to="/wellness" className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors [&.active]:text-foreground [&.active]:font-semibold">
                 Wellness
               </Link>
-              <Link to="/report" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors [&.active]:text-foreground [&.active]:font-semibold">
+              <Link to="/report" className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors [&.active]:text-foreground [&.active]:font-semibold">
                 Report
+              </Link>
+              <Link to="/settings" className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors [&.active]:text-foreground [&.active]:font-semibold">
+                Privacy
               </Link>
             </>
           ) : (
@@ -155,6 +209,9 @@ function NavBar() {
               <a href="#reviews" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
                 Reviews
               </a>
+              <Link to="/learn" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
+                Learn (PCOS/PMOS)
+              </Link>
             </>
           )}
         </nav>
@@ -220,6 +277,41 @@ function NavBar() {
                 className="block text-base font-medium text-muted-foreground hover:text-foreground py-2 border-b border-border/10"
               >
                 Dashboard
+              </Link>
+              <Link
+                to="/track"
+                onClick={() => setIsOpen(false)}
+                className="block text-base font-medium text-muted-foreground hover:text-foreground py-2 border-b border-border/10"
+              >
+                Track
+              </Link>
+              <Link
+                to="/insights"
+                onClick={() => setIsOpen(false)}
+                className="block text-base font-medium text-muted-foreground hover:text-foreground py-2 border-b border-border/10"
+              >
+                Insights
+              </Link>
+              <Link
+                to="/learn"
+                onClick={() => setIsOpen(false)}
+                className="block text-base font-medium text-muted-foreground hover:text-foreground py-2 border-b border-border/10"
+              >
+                Learn (PCOS/PMOS)
+              </Link>
+              <Link
+                to="/care"
+                onClick={() => setIsOpen(false)}
+                className="block text-base font-medium text-muted-foreground hover:text-foreground py-2 border-b border-border/10"
+              >
+                My Care
+              </Link>
+              <Link
+                to="/settings"
+                onClick={() => setIsOpen(false)}
+                className="block text-base font-medium text-muted-foreground hover:text-foreground py-2 border-b border-border/10"
+              >
+                Settings &amp; Privacy
               </Link>
               <Link
                 to="/analyze"
@@ -329,6 +421,9 @@ function Footer() {
             <li><Link to="/analyze" className="hover:text-primary transition-colors">Lab Analysis</Link></li>
             <li><Link to="/wellness" className="hover:text-primary transition-colors">Cycle Wellness</Link></li>
             <li><Link to="/report" className="hover:text-primary transition-colors">Clinician Reports</Link></li>
+            <li><Link to="/track" className="hover:text-primary transition-colors">Cycle &amp; Symptom Journal</Link></li>
+            <li><Link to="/insights" className="hover:text-primary transition-colors">Descriptive Insights</Link></li>
+            <li><Link to="/care" className="hover:text-primary transition-colors">My Care &amp; Visit Prep</Link></li>
           </ul>
         </div>
 
@@ -337,6 +432,8 @@ function Footer() {
           <ul className="mt-4 space-y-2 text-xs text-muted-foreground">
             <li><Link to="/login" className="hover:text-primary transition-colors">Sign In</Link></li>
             <li><Link to="/signup" className="hover:text-primary transition-colors">Create Account</Link></li>
+            <li><Link to="/learn" className="hover:text-primary transition-colors">PCOS / PMOS Library</Link></li>
+            <li><Link to="/settings" className="hover:text-primary transition-colors">Settings &amp; Privacy</Link></li>
             <li><span className="text-[10px] bg-primary/10 text-primary border border-primary/20 px-2 py-0.5 rounded-pill uppercase tracking-wider font-semibold">Beta</span></li>
           </ul>
         </div>

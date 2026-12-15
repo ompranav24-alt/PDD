@@ -76,4 +76,5 @@ Thumbs.db
 
 # Database / Local storage files
 app/users_db.json
+app/companion_db.json
 

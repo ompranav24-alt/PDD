@@ -10,11 +10,16 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as WellnessRouteImport } from './routes/wellness'
+import { Route as TrackRouteImport } from './routes/track'
 import { Route as SignupRouteImport } from './routes/signup'
+import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as ReportRouteImport } from './routes/report'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as LearnRouteImport } from './routes/learn'
+import { Route as InsightsRouteImport } from './routes/insights'
 import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as CareRouteImport } from './routes/care'
 import { Route as AnalyzeRouteImport } from './routes/analyze'
 import { Route as IndexRouteImport } from './routes/index'
 
@@ -23,9 +28,19 @@ const WellnessRoute = WellnessRouteImport.update({
   path: '/wellness',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TrackRoute = TrackRouteImport.update({
+  id: '/track',
+  path: '/track',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SignupRoute = SignupRouteImport.update({
   id: '/signup',
   path: '/signup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ReportRoute = ReportRouteImport.update({
@@ -43,9 +58,24 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LearnRoute = LearnRouteImport.update({
+  id: '/learn',
+  path: '/learn',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InsightsRoute = InsightsRouteImport.update({
+  id: '/insights',
+  path: '/insights',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DashboardRoute = DashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CareRoute = CareRouteImport.update({
+  id: '/care',
+  path: '/care',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AnalyzeRoute = AnalyzeRouteImport.update({
@@ -62,32 +92,47 @@ const IndexRoute = IndexRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/analyze': typeof AnalyzeRoute
+  '/care': typeof CareRoute
   '/dashboard': typeof DashboardRoute
+  '/insights': typeof InsightsRoute
+  '/learn': typeof LearnRoute
   '/login': typeof LoginRoute
   '/profile': typeof ProfileRoute
   '/report': typeof ReportRoute
+  '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
+  '/track': typeof TrackRoute
   '/wellness': typeof WellnessRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/analyze': typeof AnalyzeRoute
+  '/care': typeof CareRoute
   '/dashboard': typeof DashboardRoute
+  '/insights': typeof InsightsRoute
+  '/learn': typeof LearnRoute
   '/login': typeof LoginRoute
   '/profile': typeof ProfileRoute
   '/report': typeof ReportRoute
+  '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
+  '/track': typeof TrackRoute
   '/wellness': typeof WellnessRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/analyze': typeof AnalyzeRoute
+  '/care': typeof CareRoute
   '/dashboard': typeof DashboardRoute
+  '/insights': typeof InsightsRoute
+  '/learn': typeof LearnRoute
   '/login': typeof LoginRoute
   '/profile': typeof ProfileRoute
   '/report': typeof ReportRoute
+  '/settings': typeof SettingsRoute
   '/signup': typeof SignupRoute
+  '/track': typeof TrackRoute
   '/wellness': typeof WellnessRoute
 }
 export interface FileRouteTypes {
@@ -95,42 +140,62 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/analyze'
+    | '/care'
     | '/dashboard'
+    | '/insights'
+    | '/learn'
     | '/login'
     | '/profile'
     | '/report'
+    | '/settings'
     | '/signup'
+    | '/track'
     | '/wellness'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/analyze'
+    | '/care'
     | '/dashboard'
+    | '/insights'
+    | '/learn'
     | '/login'
     | '/profile'
     | '/report'
+    | '/settings'
     | '/signup'
+    | '/track'
     | '/wellness'
   id:
     | '__root__'
     | '/'
     | '/analyze'
+    | '/care'
     | '/dashboard'
+    | '/insights'
+    | '/learn'
     | '/login'
     | '/profile'
     | '/report'
+    | '/settings'
     | '/signup'
+    | '/track'
     | '/wellness'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AnalyzeRoute: typeof AnalyzeRoute
+  CareRoute: typeof CareRoute
   DashboardRoute: typeof DashboardRoute
+  InsightsRoute: typeof InsightsRoute
+  LearnRoute: typeof LearnRoute
   LoginRoute: typeof LoginRoute
   ProfileRoute: typeof ProfileRoute
   ReportRoute: typeof ReportRoute
+  SettingsRoute: typeof SettingsRoute
   SignupRoute: typeof SignupRoute
+  TrackRoute: typeof TrackRoute
   WellnessRoute: typeof WellnessRoute
 }
 
@@ -143,11 +208,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WellnessRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/track': {
+      id: '/track'
+      path: '/track'
+      fullPath: '/track'
+      preLoaderRoute: typeof TrackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/signup': {
       id: '/signup'
       path: '/signup'
       fullPath: '/signup'
       preLoaderRoute: typeof SignupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/report': {
@@ -171,11 +250,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/learn': {
+      id: '/learn'
+      path: '/learn'
+      fullPath: '/learn'
+      preLoaderRoute: typeof LearnRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/insights': {
+      id: '/insights'
+      path: '/insights'
+      fullPath: '/insights'
+      preLoaderRoute: typeof InsightsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/dashboard': {
       id: '/dashboard'
       path: '/dashboard'
       fullPath: '/dashboard'
       preLoaderRoute: typeof DashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/care': {
+      id: '/care'
+      path: '/care'
+      fullPath: '/care'
+      preLoaderRoute: typeof CareRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/analyze': {
@@ -198,11 +298,16 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AnalyzeRoute: AnalyzeRoute,
+  CareRoute: CareRoute,
   DashboardRoute: DashboardRoute,
+  InsightsRoute: InsightsRoute,
+  LearnRoute: LearnRoute,
   LoginRoute: LoginRoute,
   ProfileRoute: ProfileRoute,
   ReportRoute: ReportRoute,
+  SettingsRoute: SettingsRoute,
   SignupRoute: SignupRoute,
+  TrackRoute: TrackRoute,
   WellnessRoute: WellnessRoute,
 }
 export const routeTree = rootRouteImport

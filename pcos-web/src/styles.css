@@ -147,5 +147,34 @@
   .safe-bottom { padding-bottom: calc(env(safe-area-inset-bottom) + 96px); }
 }
 
+/* Accessibility & Privacy Modes */
+.high-contrast {
+  --background: #09060d;
+  --foreground: #ffffff;
+  --card: #150e1f;
+  --muted: #221730;
+  --muted-foreground: #e6dcf2;
+  --border: rgba(255, 255, 255, 0.42);
+  --glass: rgba(24, 16, 34, 0.92);
+  --glass-border: rgba(255, 255, 255, 0.45);
+}
+
+.text-scale-lg {
+  font-size: 112.5%;
+}
+
+.text-scale-xl {
+  font-size: 125%;
+}
+
+.privacy-masked {
+  filter: blur(8px);
+  user-select: none;
+  transition: filter 0.2s ease;
+}
+.privacy-masked:hover {
+  filter: blur(0px);
+}
+
 /* Scrollbar */
 ::-webkit-scrollbar { width: 0; height: 0; }

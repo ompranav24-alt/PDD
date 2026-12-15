@@ -346,6 +346,19 @@ function WellnessPage() {
         </div>
 
       </div>
+
+      <div className="mt-8 glass rounded-2xl p-5 border border-glass-border flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-primary">Sustainable Wellbeing &amp; Reproductive Context</p>
+          <p className="text-xs text-muted-foreground mt-1">
+            Explore non-weight-centric habits (no streak penalties or &ldquo;good/bad&rdquo; food labels), mood check-ins, and fertility/contraception visit prompts.
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Link to="/insights" className="rounded-pill border border-glass-border bg-glass px-4 py-2 text-xs font-semibold">Goals &amp; Mood Check-In</Link>
+          <Link to="/care" className="rounded-pill border border-glass-border bg-glass px-4 py-2 text-xs font-semibold">Fertility &amp; My Care</Link>
+        </div>
+      </div>
     </main>
   );
 }

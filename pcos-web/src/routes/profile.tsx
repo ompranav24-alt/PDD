@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ChevronRight, Bell, Share2, Moon, Calendar, Sliders, LogOut } from "lucide-react";
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
@@ -215,6 +215,18 @@ function ProfilePage() {
               <a href="#community" className="mt-4 inline-block text-xs font-semibold text-accent hover:underline">Find local medical resources →</a>
             </section>
           </Reveal>
+
+          <div className="glass shadow-card rounded-2xl p-6 border border-glass-border space-y-3">
+            <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">PCOS / PMOS Companion Controls</h3>
+            <p className="text-xs text-muted-foreground">
+              Manage onboarding goals, accessibility (high contrast, scalable text), PIN lock, consent toggles, data export/delete, and clinician visit prep.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Link to="/settings" className="rounded-pill bg-primary/15 border border-primary/30 px-4 py-2 text-xs font-semibold text-primary">Settings &amp; Privacy</Link>
+              <Link to="/care" className="rounded-pill border border-glass-border bg-glass px-4 py-2 text-xs font-semibold">My Care &amp; Visit Prep</Link>
+              <Link to="/track" className="rounded-pill border border-glass-border bg-glass px-4 py-2 text-xs font-semibold">Cycle &amp; Symptom Journal</Link>
+            </div>
+          </div>
         </div>
       </div>
     </main>

@@ -118,6 +118,16 @@ function ReportPage() {
         </div>
       </Reveal>
 
+      <div className="mt-4 rounded-xl bg-primary/10 border border-primary/25 p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs no-print">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-pill bg-primary/20 text-primary px-2.5 py-0.5 font-semibold">App-Generated Observation</span>
+          <span className="text-muted-foreground">
+            Based on <strong>User-Entered</strong> values. Supports clinical care for PCOS/PMOS—never diagnoses or prescribes treatment.
+          </span>
+        </div>
+        <Link to="/care" className="font-semibold text-primary underline">Prepare Visit Summary →</Link>
+      </div>
+
       {/* Main Layout Grid */}
       <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Left Side: Predictions & Criteria */}

@@ -214,7 +214,7 @@ jobs:
 
       - name: Run Backend & Diagnostic API Tests (312 Cases)
         run: |
-          pytest PCOSenseAI-Backend/tests/test_unified_312.py -q
+          pytest PCOSenseAI-Backend/tests/test_unified_312.py PCOSenseAI-Backend/tests/test_companion_api.py -q
           python tests/publish_all_results.py
         env:
           TEST_SECTION: backend

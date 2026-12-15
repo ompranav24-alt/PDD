@@ -1,7 +1,8 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { Sparkles, Dna, TestTube, Syringe, ShieldCheck, HeartPulse, ArrowRight } from "lucide-react";
 import { useAppContext } from "@/store/AppContext";
+import { useCompanion } from "@/store/CompanionContext";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [{ title: "PCOSense — Decipher Your Cycle" }] }),
@@ -10,6 +11,8 @@ export const Route = createFileRoute("/")({
 
 function LandingPage() {
   const { userToken } = useAppContext();
+  const { enableSampleMode } = useCompanion();
+  const navigate = useNavigate();
   const heroRef = useRef<HTMLDivElement>(null);
   const featuresRef = useRef<HTMLDivElement>(null);
 
@@ -138,9 +141,22 @@ function LandingPage() {
                 >
                   Sign In
                 </Link>
+                <button
+                  type="button"
+                  onClick={() => {
+                    enableSampleMode();
+                    navigate({ to: "/track" });
+                  }}
+                  className="inline-flex items-center justify-center rounded-pill border border-primary/30 bg-primary/10 px-6 py-3.5 text-sm font-semibold text-primary transition hover:bg-primary/20 cursor-pointer"
+                >
+                  Try Sample Profile
+                </button>
               </>
             )}
           </div>
+          <p className="gsap-hero-anim text-xs text-muted-foreground">
+            Supports both <strong>PCOS</strong> and the 2026 term <strong>PMOS</strong> (polyendocrine metabolic ovarian syndrome). Designed for personal tracking &amp; visit prep—never diagnoses PCOS or prescribes treatment.
+          </p>
           <div className="gsap-hero-anim flex flex-wrap items-center gap-6 pt-4 text-xs text-muted-foreground">
             <span className="flex items-center gap-1.5"><ShieldCheck className="h-4 w-4 text-primary" /> HIPAA-compliant aware</span>
             <span className="h-1.5 w-1.5 rounded-full bg-border" />

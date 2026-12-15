@@ -1,8 +1,9 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { motion } from "framer-motion";
-import { Upload, Sparkles, Moon, Droplets, Activity } from "lucide-react";
+import { Upload, Sparkles, Moon, Droplets, Activity, Calendar, BookOpen, ClipboardCheck, ShieldCheck, TrendingUp } from "lucide-react";
 import { Reveal } from "@/components/Reveal";
 import { useAppContext } from "@/store/AppContext";
+import { useCompanion } from "@/store/CompanionContext";
 import { useEffect } from "react";
 
 export const Route = createFileRoute("/dashboard")({
@@ -14,6 +15,7 @@ const phases = ["Menstrual", "Follicular", "Ovulatory", "Luteal"] as const;
 
 function DashboardPage() {
   const { report, userToken, userProfile } = useAppContext();
+  const { state } = useCompanion();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -52,6 +54,29 @@ function DashboardPage() {
             </div>
           </div>
         </Reveal>
+
+        <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-left">
+          <Link to="/track" className="glass rounded-2xl p-4 border border-glass-border hover:border-primary/50 transition">
+            <Calendar className="h-5 w-5 text-primary mb-2" />
+            <p className="font-semibold text-sm">Today&apos;s Quick Log</p>
+            <p className="text-xs text-muted-foreground mt-1">{state.journalEntries.length} cycle &amp; symptom entries logged</p>
+          </Link>
+          <Link to="/insights" className="glass rounded-2xl p-4 border border-glass-border hover:border-primary/50 transition">
+            <TrendingUp className="h-5 w-5 text-mint mb-2" />
+            <p className="font-semibold text-sm">Wellbeing Goals</p>
+            <p className="text-xs text-muted-foreground mt-1">Non-weight-centric habits &amp; descriptive trends</p>
+          </Link>
+          <Link to="/care" className="glass rounded-2xl p-4 border border-glass-border hover:border-primary/50 transition">
+            <ClipboardCheck className="h-5 w-5 text-accent mb-2" />
+            <p className="font-semibold text-sm">Visit Prep &amp; My Care</p>
+            <p className="text-xs text-muted-foreground mt-1">One-page clinician summary &amp; fertility pathways</p>
+          </Link>
+          <Link to="/learn" className="glass rounded-2xl p-4 border border-glass-border hover:border-primary/50 transition">
+            <BookOpen className="h-5 w-5 text-amber mb-2" />
+            <p className="font-semibold text-sm">PCOS / PMOS Library</p>
+            <p className="text-xs text-muted-foreground mt-1">Reviewed explainers, myth checks &amp; urgent support</p>
+          </Link>
+        </div>
       </main>
     );
   }
@@ -162,6 +187,22 @@ function DashboardPage() {
               <p className="text-sm text-muted-foreground mt-3 leading-relaxed">{c.body}</p>
             </motion.article>
           ))}
+        </div>
+      </div>
+
+      {/* Companion Today Strip */}
+      <div className="mt-10 glass rounded-2xl p-6 border border-glass-border flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <p className="text-xs uppercase tracking-wider text-primary font-semibold">PCOS / PMOS Companion</p>
+          <p className="text-sm text-muted-foreground mt-1">
+            Goal check-ins, descriptive trends, clinician visit prep, and granular privacy controls.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link to="/track" className="rounded-pill border border-glass-border bg-glass px-4 py-2 text-xs font-semibold">Track Today</Link>
+          <Link to="/insights" className="rounded-pill border border-glass-border bg-glass px-4 py-2 text-xs font-semibold">Insights &amp; Goals</Link>
+          <Link to="/care" className="rounded-pill border border-glass-border bg-glass px-4 py-2 text-xs font-semibold">My Care</Link>
+          <Link to="/settings" className="rounded-pill border border-glass-border bg-glass px-4 py-2 text-xs font-semibold"><ShieldCheck className="inline h-3.5 w-3.5 mr-1" />Privacy</Link>
         </div>
       </div>
     </main>
