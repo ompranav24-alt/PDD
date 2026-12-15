@@ -50,6 +50,7 @@
 }
 
 :root {
+  color-scheme: dark;
   /* Dark by default — rich plum editorial */
   --background: oklch(0.18 0.05 320);
   --foreground: oklch(0.97 0.012 80);
@@ -97,6 +98,7 @@
 }
 
 .light {
+  color-scheme: light;
   --background: oklch(0.985 0.008 60);
   --foreground: oklch(0.22 0.06 320);
   --card: oklch(1 0 0);
@@ -120,6 +122,10 @@
     min-height: 100vh;
   }
   h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0.02em; }
+  select option, select optgroup {
+    background-color: var(--card);
+    color: var(--foreground);
+  }
 }
 
 @layer utilities {
