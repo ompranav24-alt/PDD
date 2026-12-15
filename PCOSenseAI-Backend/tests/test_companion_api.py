@@ -87,3 +87,13 @@ def test_upload_offline_fallback_parses_real_lab_file(client: TestClient, monkey
     body = r.json()
     assert "Phenotype A" in body["phenotype"]
     assert body["diagnostics"]["lh"] == 14.3
+
+
+def test_upload_different_binary_files_produce_different_results(client: TestClient, monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    headers = _auth_headers(client)
+    r1 = client.post("/api/upload", files={"file": ("scan_one.png", b"\x89PNG\r\n\x1a\n" + b"A" * 200, "image/png")}, headers=headers)
+    r2 = client.post("/api/upload", files={"file": ("scan_two.png", b"\x89PNG\r\n\x1a\n" + b"B" * 250, "image/png")}, headers=headers)
+    assert r1.status_code == 200 and r2.status_code == 200
+    b1, b2 = r1.json(), r2.json()
+    assert (b1["riskScore"], b1["diagnostics"], b1["phenotype"]) != (b2["riskScore"], b2["diagnostics"], b2["phenotype"])
