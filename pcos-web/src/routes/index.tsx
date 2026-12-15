@@ -230,8 +230,6 @@ function LandingPage() {
               }}
               className="gsap-feature-card glass shadow-card rounded-2xl p-6 flex flex-col justify-between h-[280px] border border-glass-border cursor-pointer transition-all duration-300 hover:scale-[1.03] hover:border-primary/50 hover:shadow-glow text-left"
             >
-              className="gsap-feature-card glass shadow-card rounded-2xl p-6 flex flex-col justify-between h-[280px] border border-glass-border cursor-pointer transition-all duration-300 hover:scale-[1.03] hover:border-primary/50 hover:shadow-glow"
-            >
               <div className="grid h-12 w-12 place-items-center rounded-xl" style={{ background: feat.color }}>
                 <feat.Icon className="h-6 w-6 text-primary-foreground" />
               </div>
