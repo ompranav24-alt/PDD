@@ -76,3 +76,14 @@ def test_companion_state_requires_auth_and_supports_export_delete(client: TestCl
 
     after_del = client.get("/api/companion/state", headers=headers)
     assert after_del.status_code == 200 and after_del.json()["state"] == {}
+
+
+def test_upload_offline_fallback_parses_real_lab_file(client: TestClient, monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    headers = _auth_headers(client)
+    lab_txt = b"Patient Name: Aanya\nAge: 26\nLH: 14.3\nFSH: 5.1\nFree Testosterone: 82.0\nFasting Insulin: 16.5\nFasting Glucose: 95\nVitamin D: 18\n"
+    r = client.post("/api/upload", files={"file": ("lab_report.txt", lab_txt, "text/plain")}, headers=headers)
+    assert r.status_code == 200
+    body = r.json()
+    assert "Phenotype A" in body["phenotype"]
+    assert body["diagnostics"]["lh"] == 14.3

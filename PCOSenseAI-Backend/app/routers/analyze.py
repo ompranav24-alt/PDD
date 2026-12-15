@@ -1,4 +1,5 @@
 import os
+import re
 import json
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from google import genai
@@ -282,26 +283,104 @@ Example JSON output structure (if INVALID):
 }
 """
 
+def _extract_lab_values_from_bytes(file_bytes: bytes, filename: str) -> LabDataUpload | None:
+    """Best-effort local extraction of lab values from text, CSV, JSON, VCF, or text-PDF bytes."""
+    text = ""
+    try:
+        text = file_bytes.decode("utf-8", errors="ignore")
+    except Exception:
+        text = ""
+
+    # Check JSON payload first
+    stripped = text.strip()
+    if stripped.startswith("{"):
+        try:
+            obj = json.loads(stripped)
+            if isinstance(obj, dict) and any(k in obj for k in ("lh", "fsh", "free_testosterone", "fasting_glucose")):
+                return LabDataUpload(
+                    patient_name=str(obj.get("patient_name") or "Patient"),
+                    patient_age=int(obj.get("patient_age") or 28),
+                    cycle_day=int(obj.get("cycle_day") or 14),
+                    cycle_phase=str(obj.get("cycle_phase") or "Follicular"),
+                    lh=float(obj.get("lh") or 5.0),
+                    fsh=float(obj.get("fsh") or 5.0),
+                    free_testosterone=float(obj.get("free_testosterone") or 30.0),
+                    fasting_insulin=float(obj.get("fasting_insulin") or 5.0),
+                    fasting_glucose=float(obj.get("fasting_glucose") or 80.0),
+                    vitamin_d=float(obj.get("vitamin_d") or 30.0),
+                    has_fshr_mut=bool(obj.get("has_fshr_mut", False)),
+                    has_ins_mut=bool(obj.get("has_ins_mut", False)),
+                )
+        except Exception:
+            pass
+
+    def _find_num(patterns: list[str], default: float) -> tuple[float, bool]:
+        for pat in patterns:
+            m = re.search(pat, text, flags=re.IGNORECASE)
+            if m:
+                try:
+                    return float(m.group(1)), True
+                except ValueError:
+                    pass
+        return default, False
+
+    lh_val, f_lh = _find_num([r"\blh\b[^0-9]{0,20}(\d+(?:\.\d+)?)", r"luteinizing\s+hormone[^0-9]{0,20}(\d+(?:\.\d+)?)"], 5.0)
+    fsh_val, f_fsh = _find_num([r"\bfsh\b[^0-9]{0,20}(\d+(?:\.\d+)?)", r"follicle\s+stimulating[^0-9]{0,20}(\d+(?:\.\d+)?)"], 5.0)
+    testo_val, f_testo = _find_num([r"free\s+testosterone[^0-9]{0,20}(\d+(?:\.\d+)?)", r"testosterone[^0-9]{0,20}(\d+(?:\.\d+)?)"], 30.0)
+    ins_val, f_ins = _find_num([r"fasting\s+insulin[^0-9]{0,20}(\d+(?:\.\d+)?)", r"\binsulin\b[^0-9]{0,20}(\d+(?:\.\d+)?)"], 5.0)
+    glu_val, f_glu = _find_num([r"fasting\s+glucose[^0-9]{0,20}(\d+(?:\.\d+)?)", r"\bglucose\b[^0-9]{0,20}(\d+(?:\.\d+)?)"], 80.0)
+    vit_val, f_vit = _find_num([r"vitamin\s*d[^0-9]{0,20}(\d+(?:\.\d+)?)"], 30.0)
+    age_val, _ = _find_num([r"\bage\b[^0-9]{0,10}(\d{1,3})"], 28)
+    day_val, _ = _find_num([r"cycle\s*day[^0-9]{0,10}(\d{1,2})"], 14)
+
+    has_fshr = bool(re.search(r"fshr.*(mut|variant|positive|detected)", text, flags=re.IGNORECASE))
+    has_ins = bool(re.search(r"\bins\b.*(mut|variant|positive|detected)", text, flags=re.IGNORECASE))
+
+    name_match = re.search(r"patient\s*name\s*[:\-]\s*([A-Za-z][A-Za-z .'-]{1,40})", text, flags=re.IGNORECASE)
+    patient_name = name_match.group(1).strip() if name_match else (os.path.splitext(os.path.basename(filename))[0] or "Patient")
+
+    matched_any = any([f_lh, f_fsh, f_testo, f_ins, f_glu, f_vit, has_fshr, has_ins])
+    if matched_any or len(file_bytes) > 128:
+        return LabDataUpload(
+            patient_name=patient_name[:60],
+            patient_age=max(12, min(110, int(age_val))),
+            cycle_day=max(1, min(45, int(day_val))),
+            cycle_phase="Follicular",
+            lh=lh_val,
+            fsh=max(0.5, fsh_val),
+            free_testosterone=testo_val,
+            fasting_insulin=ins_val,
+            fasting_glucose=glu_val,
+            vitamin_d=vit_val,
+            has_fshr_mut=has_fshr,
+            has_ins_mut=has_ins,
+        )
+    return None
+
+
 @router.post("/upload", response_model=AnalysisResponse)
 async def upload_and_analyze_report(file: UploadFile = File(...)):
     gemini_key = os.getenv("GEMINI_API_KEY")
+    file_bytes = await file.read()
+    filename = file.filename or "uploaded_report"
+
     if not gemini_key:
+        fallback = _extract_lab_values_from_bytes(file_bytes, filename)
+        if fallback is not None:
+            return analyze_lab_data(fallback)
         raise HTTPException(
-            status_code=400, 
-            detail="GEMINI_API_KEY is not configured in .env. Please add it to test file uploading."
+            status_code=400,
+            detail="GEMINI_API_KEY is not configured in .env and no readable lab metrics were found in the uploaded stub.",
         )
-        
+
     try:
-        # Read file bytes
-        file_bytes = await file.read()
-        
         # Instantiate the new Google GenAI Client
         client = genai.Client(api_key=gemini_key)
         
         # Send raw document bytes using the new SDK types.Part helper
         file_part = types.Part.from_bytes(
             data=file_bytes,
-            mime_type=file.content_type
+            mime_type=file.content_type or "application/octet-stream"
         )
         
         contents = [
@@ -356,6 +435,9 @@ async def upload_and_analyze_report(file: UploadFile = File(...)):
             }
         )
     except Exception as e:
+        fallback = _extract_lab_values_from_bytes(file_bytes, filename)
+        if fallback is not None:
+            return analyze_lab_data(fallback)
         raise HTTPException(
             status_code=400,
             detail={

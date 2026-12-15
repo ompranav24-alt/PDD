@@ -226,7 +226,7 @@ function AnalyzePage() {
                     type="file"
                     ref={fileInputRef}
                     onChange={handleFileChange}
-                    accept="application/pdf,image/*"
+                    accept="application/pdf,image/*,.txt,.csv,.json,.vcf"
                     hidden
                   />
                 </div>
