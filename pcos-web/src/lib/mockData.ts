@@ -1,5 +1,5 @@
 export const mockReport = {
-  patient: { name: "Aanya", age: 27, phenotype: "A" as const, lastReport: "2 days ago" },
+  patient: { name: "Aanya", age: 27, phenotype: "A" as "A" | "B" | "C" | "D" | "None", lastReport: "2 days ago" },
   riskScore: 68,
   rotterdam: [
     { label: "Oligo/Anovulation", met: true },

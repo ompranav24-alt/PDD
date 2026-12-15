@@ -19,6 +19,7 @@ function InsightsPage() {
   const [moodNote, setMoodNote] = useState("");
   const [needsSupport, setNeedsSupport] = useState(false);
   const [sleepConsent, setSleepConsent] = useState(false);
+  const [sleepError, setSleepError] = useState("");
   const [sleepHours, setSleepHours] = useState("7.5");
   const [restedFeeling, setRestedFeeling] = useState<"refreshed" | "okay" | "tired">("refreshed");
 
@@ -63,9 +64,12 @@ function InsightsPage() {
   const submitSleepLog = (e: React.FormEvent) => {
     e.preventDefault();
     if (!sleepConsent) {
-      toast.error("Please confirm explicit sleep tracking permission first.");
+      const msg = "Please check the opt-in box above to enable sleep logging.";
+      setSleepError(msg);
+      toast.error(msg);
       return;
     }
+    setSleepError("");
     updateState((prev) => ({
       ...prev,
       sleepLogs: [{ id: `sl-${Date.now()}`, date: today, hours: Number(sleepHours), restedFeeling }, ...prev.sleepLogs],
@@ -228,9 +232,18 @@ function InsightsPage() {
             Sleep tracking requires explicit permission. Sleep logs support self-reflection and appointment notes—they cannot diagnose sleep apnea or metabolic conditions.
           </p>
           <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
-            <input type="checkbox" checked={sleepConsent} onChange={(e) => setSleepConsent(e.target.checked)} className="h-4 w-4 accent-[color:var(--primary)]" />
+            <input
+              type="checkbox"
+              checked={sleepConsent}
+              onChange={(e) => {
+                setSleepConsent(e.target.checked);
+                if (e.target.checked) setSleepError("");
+              }}
+              className="h-4 w-4 accent-[color:var(--primary)]"
+            />
             I explicitly opt in to logging my sleep hours here
           </label>
+          {sleepError && <p className="text-xs text-destructive font-medium">{sleepError}</p>}
           <div className="grid grid-cols-2 gap-3">
             <label className="text-xs text-muted-foreground">
               Hours slept

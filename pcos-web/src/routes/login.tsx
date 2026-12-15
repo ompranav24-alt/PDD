@@ -28,6 +28,7 @@ function LoginPage() {
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [showForgotHelp, setShowForgotHelp] = useState(false);
 
   useEffect(() => {
     const token = userToken || (typeof window !== "undefined" && localStorage.getItem("userToken"));
@@ -120,10 +121,26 @@ function LoginPage() {
               <input type="checkbox" className="h-3.5 w-3.5 rounded border-border accent-[color:var(--primary)] bg-glass" />
               Remember me
             </label>
-            <button type="button" className="font-medium text-primary hover:underline" onClick={() => toast.info("Password reset is managed in your profiles settings")}>
+            <button
+              type="button"
+              className="font-medium text-primary hover:underline cursor-pointer"
+              onClick={() => {
+                setShowForgotHelp((v) => !v);
+                toast.info("Password recovery options shown below");
+              }}
+            >
               Forgot password?
             </button>
           </div>
+
+          {showForgotHelp && (
+            <div className="rounded-xl bg-primary/10 border border-primary/25 p-3 text-xs text-muted-foreground space-y-1">
+              <p className="font-semibold text-primary">Account Recovery</p>
+              <p>
+                Local accounts store salted hashes on your backend server (`users_db.json`). Create a new account via Sign up or ask your local workspace administrator to reset your entry, or explore immediately with Sample Profile on the home page.
+              </p>
+            </div>
+          )}
 
           <button
             type="submit"

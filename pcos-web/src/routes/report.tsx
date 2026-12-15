@@ -18,6 +18,7 @@ const phenotypeDescs = {
   B: { title: "Phenotype B (Hyperandrogenic Anovulatory)", desc: "Hyperandrogenism + Ovulatory Dysfunction" },
   C: { title: "Phenotype C (Ovulatory)", desc: "Hyperandrogenism + Polycystic Ovaries" },
   D: { title: "Phenotype D (Non-Hyperandrogenic)", desc: "Ovulatory Dysfunction + Polycystic Ovaries" },
+  None: { title: "No Clinical Phenotype Detected", desc: "Entered lab values fall within baseline ranges; consult your clinician for full interpretation." },
 };
 
 function ReportPage() {
@@ -69,8 +70,36 @@ function ReportPage() {
 
   const handleShare = () => {
     if (typeof window !== "undefined") {
-      window.print();
+      setTimeout(() => {
+        try {
+          window.print();
+        } catch {
+          toast.info("Use browser Print (Ctrl+P) to save as PDF.");
+        }
+      }, 50);
     }
+  };
+
+  const handleDownloadReport = () => {
+    const lines = [
+      "PCOSense / PMOS — Clinical Educational Report Summary",
+      `Patient: ${r.patient.name} (Age ${r.patient.age})`,
+      `Risk Score: ${r.riskScore}/100 | Classification: ${phenInfo.title}`,
+      `Cycle: Day ${r.cycleDay} (${r.cyclePhase})`,
+      "",
+      "Hormones & Labs:",
+      ...r.hormones.map((h) => `  - ${h.name}: ${h.value} ${h.unit} (${h.status})`),
+      "",
+      "Disclaimer: App-generated educational observation from user-entered values. Never diagnoses PCOS/PMOS or prescribes treatment.",
+    ];
+    const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "pcosense-report.txt";
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success("Downloaded report summary");
   };
 
   return (
@@ -108,8 +137,14 @@ function ReportPage() {
               <Upload className="h-4 w-4 text-primary" /> Scan Another Document
             </Link>
             <button
+              onClick={handleDownloadReport}
+              className="flex items-center gap-2 rounded-pill border border-glass-border bg-glass px-4 py-2.5 text-xs font-semibold text-foreground hover:bg-glass/80 transition cursor-pointer"
+            >
+              Download (.txt)
+            </button>
+            <button
               onClick={handleShare}
-              className="flex items-center gap-2 rounded-pill px-5 py-2.5 text-xs font-semibold text-primary-foreground shadow-glow transition hover:scale-[1.02] active:scale-[0.98]"
+              className="flex items-center gap-2 rounded-pill px-5 py-2.5 text-xs font-semibold text-primary-foreground shadow-glow transition hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
               style={{ background: "var(--gradient-rose-gold)" }}
             >
               <Share2 className="h-4 w-4" /> Export Report (PDF)

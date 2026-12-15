@@ -13,13 +13,15 @@ function authHeaders(extra: Record<string, string> = {}): Record<string, string>
 
 // ── Mapper: Transforms Backend Calculated Output to visual State ──
 export function mapBackendToReport(b: any): Report {
-  const phenotypeLetter = b.phenotype.includes("A") 
-    ? "A" 
-    : b.phenotype.includes("B") 
-      ? "B" 
-      : b.phenotype.includes("C") 
-        ? "C" 
-        : "D";
+  const phenotypeLetter = b.phenotype.includes("Phenotype A")
+    ? "A"
+    : b.phenotype.includes("Phenotype B")
+      ? "B"
+      : b.phenotype.includes("Phenotype C")
+        ? "C"
+        : b.phenotype.includes("Phenotype D")
+          ? "D"
+          : "None";
   
   return {
     patient: {
@@ -36,7 +38,12 @@ export function mapBackendToReport(b: any): Report {
     ],
     contributors: b.contributors.map((c: any) => ({
       label: `${c.name}: ${c.value}`,
-      weight: c.status === "elevated" || c.status === "deficient" ? 18 : 10
+      weight:
+        c.status === "elevated" || c.status === "deficient" || c.status === "imbalanced"
+          ? 18
+          : c.status === "suboptimal"
+            ? 8
+            : 0
     })),
     hormones: [
       { name: "LH", value: b.diagnostics.lh, unit: "mIU/mL", ref: [2, 12.5], status: b.diagnostics.lh > 12.5 ? "ELEVATED" : "NORMAL" },
@@ -60,7 +67,7 @@ export function mapBackendToReport(b: any): Report {
     ),
     nutrition: {
       macros: [
-        { label: "Protein", pct: 30, color: "roseGold" },
+        { label: "Protein", pct: 30, color: "rose-gold" },
         { label: "Healthy Fats", pct: b.phenotype.includes("A") ? 40 : 35, color: "amber" },
         { label: "Low-GI Carbs", pct: b.phenotype.includes("A") ? 30 : 35, color: "mint" }
       ],
@@ -74,8 +81,8 @@ export function mapBackendToReport(b: any): Report {
         { emoji: "🫐", name: "Berries" }
       ],
       supplements: b.management.find((m: any) => m.area === "Nutrition")?.items.map((item: string) => ({
-        name: item.length > 25 ? item.slice(0, 25) + "..." : item,
-        dose: "Daily Target"
+        name: item.length > 68 ? item.slice(0, 65).replace(/\s+\S*$/, "") + "…" : item,
+        dose: "Clinical Guidance"
       })) || []
     },
     week: [

@@ -73,14 +73,14 @@ function LandingPage() {
 
   const reviews = [
     { name: "Aanya", age: 28, type: "Phenotype B", text: "Finally a tool that explained my labs in plain language and gave me a plan I could actually follow." },
-    { name: "Priya", age: 31, type: "Phenotype A", text: "PCOSense correctly flagged my HOMA-IR resistance. Took the report to my doctor, and got metfomin prescribed immediately!" },
+    { name: "Priya", age: 31, type: "Phenotype A", text: "PCOSense correctly flagged my HOMA-IR resistance. Took the report to my doctor, and got metformin prescribed immediately!" },
     { name: "Meera", age: 25, type: "Phenotype D", text: "The cycle-synced nutrition advice has been a game-changer. My LH/FSH ratio has balanced significantly." },
     { name: "Sarah", age: 29, type: "Phenotype C", text: "I love that it is HIPAA-compliant and uses actual endocrinology science, not just vague advice." },
     { name: "Jessica", age: 33, type: "Phenotype B", text: "Having genomic SNP markers integrated alongside blood panels is lightyears ahead of standard trackers." }
   ];
 
   return (
-    <div className="relative overflow-x-hidden min-h-screen">
+    <main className="relative overflow-x-hidden min-h-screen">
       {/* Inline styles for Marquee infinite loop */}
       <style>{`
         @keyframes marquee {
@@ -217,12 +217,19 @@ function LandingPage() {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {[
-            { Icon: Dna, title: "Genomic Pathway Mapping", body: "Scan variants in FSHR, DENND1A, and INSR to isolate underlying pathways behind androgen and insulin receptors.", color: "var(--gradient-rose-gold)" },
-            { Icon: TestTube, title: "Blood & Hormone Analytics", body: "Upload lab PDFs or inputs to calculate Rotterdam metrics, HOMA-IR sensitivity, and progesterone balances.", color: "var(--gradient-amber)" },
-            { Icon: Syringe, title: "Cycle-Synced Wellness", body: "Get daily, automated exercise routines, micro-nutritional supplements, and foods coordinated with your current cycle day.", color: "var(--gradient-mint)" }
-          ].map((feat, idx) => (
-            <div
+            { Icon: Dna, title: "Genomic Pathway Mapping", body: "Scan variants in FSHR, DENND1A, and INSR to isolate underlying pathways behind androgen and insulin receptors.", color: "var(--gradient-rose-gold)", to: userToken ? "/analyze" : "/learn" },
+            { Icon: TestTube, title: "Blood & Hormone Analytics", body: "Upload lab PDFs or inputs to calculate Rotterdam metrics, HOMA-IR sensitivity, and progesterone balances.", color: "var(--gradient-amber)", to: userToken ? "/analyze" : "/learn" },
+            { Icon: Syringe, title: "Cycle-Synced Wellness", body: "Get daily, automated exercise routines, micro-nutritional supplements, and foods coordinated with your current cycle day.", color: "var(--gradient-mint)", to: userToken ? "/wellness" : "/track" }
+          ].map((feat) => (
+            <button
               key={feat.title}
+              type="button"
+              onClick={() => {
+                if (feat.to === "/track" && !userToken) enableSampleMode();
+                navigate({ to: feat.to });
+              }}
+              className="gsap-feature-card glass shadow-card rounded-2xl p-6 flex flex-col justify-between h-[280px] border border-glass-border cursor-pointer transition-all duration-300 hover:scale-[1.03] hover:border-primary/50 hover:shadow-glow text-left"
+            >
               className="gsap-feature-card glass shadow-card rounded-2xl p-6 flex flex-col justify-between h-[280px] border border-glass-border cursor-pointer transition-all duration-300 hover:scale-[1.03] hover:border-primary/50 hover:shadow-glow"
             >
               <div className="grid h-12 w-12 place-items-center rounded-xl" style={{ background: feat.color }}>
@@ -232,7 +239,7 @@ function LandingPage() {
                 <h3 className="font-display text-xl leading-tight font-medium text-foreground">{feat.title}</h3>
                 <p className="text-xs md:text-sm text-muted-foreground leading-relaxed">{feat.body}</p>
               </div>
-            </div>
+            </button>
           ))}
         </div>
       </section>
@@ -331,11 +338,11 @@ function LandingPage() {
               className="inline-flex items-center gap-2 rounded-pill px-8 py-4 text-sm font-semibold text-primary-foreground shadow-glow transition hover:scale-[1.02]"
               style={{ background: "var(--gradient-rose-gold)" }}
             >
-              Get Started Free <ArrowRight className="h-4 w-4" />
+              {userToken ? "Go to Dashboard" : "Get Started Free"} <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
         </div>
       </section>
-    </div>
+    </main>
   );
 }

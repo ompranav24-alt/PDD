@@ -11,12 +11,6 @@ export const Route = createFileRoute("/profile")({
   component: ProfilePage,
 });
 
-const historyLogs = [
-  { date: "Today", score: 68, tier: "High Risk", color: "var(--coral)" },
-  { date: "1 month ago", score: 72, tier: "High Risk", color: "var(--coral)" },
-  { date: "3 months ago", score: 78, tier: "Very High Risk", color: "var(--destructive)" },
-];
-
 function ProfilePage() {
   const navigate = useNavigate();
   const {
@@ -31,6 +25,17 @@ function ProfilePage() {
     isDoctorSharingEnabled,
     setIsDoctorSharingEnabled
   } = useAppContext();
+
+  const dynamicHistory = report
+    ? [
+        {
+          date: "Latest Analysis",
+          score: report.riskScore,
+          tier: report.riskScore <= 25 ? "Low Risk" : report.riskScore <= 50 ? "Moderate Risk" : report.riskScore <= 75 ? "High Risk" : "Very High Risk",
+          color: report.riskScore <= 25 ? "var(--mint)" : report.riskScore <= 50 ? "var(--amber)" : "var(--coral)",
+        },
+      ]
+    : [];
 
   useEffect(() => {
     // Redirect if not logged in
@@ -93,7 +98,11 @@ function ProfilePage() {
                   className="inline-block rounded-pill px-3 py-1 text-[11px] font-semibold text-primary-foreground shadow-sm"
                   style={{ background: "var(--gradient-coral)" }}
                 >
-                  Phenotype {report?.patient?.phenotype || "N/A"} · Rotterdam Predictor
+                  {report?.patient?.phenotype && report.patient.phenotype !== "None"
+                    ? `Phenotype ${report.patient.phenotype} · Rotterdam Predictor`
+                    : report
+                      ? "Baseline Range · Rotterdam Predictor"
+                      : "Not Analyzed Yet · Rotterdam Predictor"}
                 </span>
               </div>
             </section>
@@ -186,18 +195,24 @@ function ProfilePage() {
             <section className="glass shadow-card rounded-2xl p-6 border border-glass-border">
               <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground border-b border-border/10 pb-2">Analysis History</h3>
               <div className="relative pl-5 mt-6 border-l border-glass-border space-y-6">
-                {historyLogs.map((h, i) => (
-                  <div key={h.date} className="relative flex items-start gap-4">
-                    <span className="absolute -left-[27px] top-1.5 h-3.5 w-3.5 rounded-pill shadow-sm border border-glass-border" style={{ background: h.color }} />
-                    <div className="glass flex-1 rounded-xl p-4 border border-glass-border shadow-sm">
-                      <div className="flex items-center justify-between">
-                        <p className="text-xs font-semibold text-muted-foreground">{h.date}</p>
-                        <span className="font-display text-lg font-bold" style={{ color: h.color }}>{h.score}%</span>
+                {dynamicHistory.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">
+                    No lab analyses run in this session yet. Use Analyze to generate a score and populate your history.
+                  </p>
+                ) : (
+                  dynamicHistory.map((h) => (
+                    <div key={h.date} className="relative flex items-start gap-4">
+                      <span className="absolute -left-[27px] top-1.5 h-3.5 w-3.5 rounded-pill shadow-sm border border-glass-border" style={{ background: h.color }} />
+                      <div className="glass flex-1 rounded-xl p-4 border border-glass-border shadow-sm">
+                        <div className="flex items-center justify-between">
+                          <p className="text-xs font-semibold text-muted-foreground">{h.date}</p>
+                          <span className="font-display text-lg font-bold" style={{ color: h.color }}>{h.score}%</span>
+                        </div>
+                        <p className="text-[10px] text-foreground font-medium mt-1 uppercase tracking-wider">{h.tier}</p>
                       </div>
-                      <p className="text-[10px] text-foreground font-medium mt-1 uppercase tracking-wider">{h.tier}</p>
                     </div>
-                  </div>
-                ))}
+                  ))
+                )}
               </div>
             </section>
           </Reveal>
@@ -212,7 +227,7 @@ function ProfilePage() {
               <p className="mt-3 text-xs md:text-sm text-muted-foreground leading-relaxed">
                 With structured medical markers, calibrated circadian logs, and clinical guides, your cycle parameters align smoothly. You are fully capable.
               </p>
-              <a href="#community" className="mt-4 inline-block text-xs font-semibold text-accent hover:underline">Find local medical resources →</a>
+              <Link to="/learn" className="mt-4 inline-block text-xs font-semibold text-accent hover:underline">Find local medical resources →</Link>
             </section>
           </Reveal>
 

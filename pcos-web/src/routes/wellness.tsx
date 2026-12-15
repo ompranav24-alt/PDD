@@ -69,14 +69,14 @@ function WellnessPage() {
   }
 
   // Handle chat submission to FastAPI backend
-  const handleSendChat = async () => {
-    const text = chatInput.trim();
+  const handleSendChat = async (overrideText?: string) => {
+    const text = (overrideText ?? chatInput).trim();
     if (!text || chatLoading) return;
 
     const newMsg = { role: "user" as const, content: text };
     const nextHistory = [...chatHistory, newMsg];
     setChatHistory(nextHistory);
-    setChatInput("");
+    if (!overrideText) setChatInput("");
     setChatLoading(true);
 
     try {
@@ -252,16 +252,16 @@ function WellnessPage() {
                   </div>
 
                   {/* Period integration link */}
-                  <div className="glass shadow-card flex items-center justify-between rounded-2xl p-5 border border-glass-border cursor-pointer hover:bg-glass/40 transition">
+                  <Link to="/track" className="glass shadow-card flex items-center justify-between rounded-2xl p-5 border border-glass-border cursor-pointer hover:bg-glass/40 transition">
                     <div className="flex items-center gap-3">
                       <Moon className="h-5 w-5 text-accent" />
                       <div>
                         <p className="font-medium text-sm">Sync cycle tracker</p>
-                        <p className="text-xs text-muted-foreground mt-0.5">Integrate parameters directly from Clue or Flo</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">Open Track &amp; Integrations to log or connect cycle dates</p>
                       </div>
                     </div>
                     <ExternalLink className="h-4 w-4 text-muted-foreground" />
-                  </div>
+                  </Link>
                 </div>
               )}
             </motion.div>
@@ -314,7 +314,8 @@ function WellnessPage() {
                 {["Suggest foods for today", "Exercise details", "Cycle phases", "Inositol dose"].map(s => (
                   <button
                     key={s}
-                    onClick={() => setChatInput(s)}
+                    type="button"
+                    onClick={() => handleSendChat(s)}
                     className="rounded-pill border border-border/40 bg-glass px-2.5 py-1 text-[10px] text-muted-foreground hover:text-foreground cursor-pointer hover:border-muted-foreground/60 transition"
                   >
                     {s}
@@ -334,7 +335,7 @@ function WellnessPage() {
                 disabled={chatLoading}
               />
               <button
-                onClick={handleSendChat}
+                onClick={() => handleSendChat()}
                 disabled={chatLoading || !chatInput.trim()}
                 className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-primary-foreground disabled:opacity-40 cursor-pointer shadow hover:scale-105 active:scale-95 transition"
                 aria-label="Send wellness message"

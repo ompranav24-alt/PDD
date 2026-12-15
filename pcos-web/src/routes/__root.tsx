@@ -4,6 +4,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
@@ -106,7 +107,7 @@ function RootLayoutInner() {
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
-      <Toaster position="top-right" richColors />
+      <Toaster position="bottom-left" richColors />
       <NavBar />
       <div className="flex-1">
         {isPinLocked ? (
@@ -150,10 +151,14 @@ function RootLayoutInner() {
 
 function NavBar() {
   const { userToken, logout, report, userProfile } = useAppContext();
+  const { state, exitSampleMode } = useCompanion();
   const [isOpen, setIsOpen] = useState(false);
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const isLanding = pathname === "/" || pathname === "";
+  const showAppNav = Boolean(userToken || state.sampleMode);
 
   return (
-    <header className="sticky top-0 z-50 w-full glass border-b border-border/40 bg-background/40">
+    <header className="sticky top-0 z-50 w-full glass border-b border-border/40 bg-background/90 backdrop-blur-xl">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
         {/* Logo */}
         <Link to={userToken ? "/dashboard" : "/"} className="flex items-center gap-2">
@@ -165,14 +170,16 @@ function NavBar() {
 
         {/* Desktop Navigation */}
         <nav className="hidden lg:flex items-center gap-5">
-          {userToken ? (
+          {showAppNav ? (
             <>
               <Link to="/" className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors [&.active]:text-foreground [&.active]:font-semibold" activeOptions={{ exact: true }}>
                 Home
               </Link>
-              <Link to="/dashboard" className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors [&.active]:text-foreground [&.active]:font-semibold">
-                Dashboard
-              </Link>
+              {userToken && (
+                <Link to="/dashboard" className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors [&.active]:text-foreground [&.active]:font-semibold">
+                  Dashboard
+                </Link>
+              )}
               <Link to="/track" className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors [&.active]:text-foreground [&.active]:font-semibold">
                 Track
               </Link>
@@ -185,30 +192,50 @@ function NavBar() {
               <Link to="/care" className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors [&.active]:text-foreground [&.active]:font-semibold">
                 My Care
               </Link>
-              <Link to="/analyze" className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors [&.active]:text-foreground [&.active]:font-semibold">
-                Analyze
-              </Link>
-              <Link to="/wellness" className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors [&.active]:text-foreground [&.active]:font-semibold">
-                Wellness
-              </Link>
-              <Link to="/report" className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors [&.active]:text-foreground [&.active]:font-semibold">
-                Report
-              </Link>
+              {userToken && (
+                <>
+                  <Link to="/analyze" className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors [&.active]:text-foreground [&.active]:font-semibold">
+                    Analyze
+                  </Link>
+                  <Link to="/wellness" className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors [&.active]:text-foreground [&.active]:font-semibold">
+                    Wellness
+                  </Link>
+                  <Link to="/report" className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors [&.active]:text-foreground [&.active]:font-semibold">
+                    Report
+                  </Link>
+                </>
+              )}
               <Link to="/settings" className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors [&.active]:text-foreground [&.active]:font-semibold">
                 Privacy
               </Link>
             </>
           ) : (
             <>
-              <a href="#features" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
-                Features
-              </a>
-              <a href="#methodology" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
-                Methodology
-              </a>
-              <a href="#reviews" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
-                Reviews
-              </a>
+              {isLanding ? (
+                <>
+                  <a href="#features" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
+                    Features
+                  </a>
+                  <a href="#methodology" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
+                    Methodology
+                  </a>
+                  <a href="#reviews" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
+                    Reviews
+                  </a>
+                </>
+              ) : (
+                <>
+                  <Link to="/" hash="features" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
+                    Features
+                  </Link>
+                  <Link to="/" hash="methodology" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
+                    Methodology
+                  </Link>
+                  <Link to="/" hash="reviews" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
+                    Reviews
+                  </Link>
+                </>
+              )}
               <Link to="/learn" className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
                 Learn (PCOS/PMOS)
               </Link>
@@ -217,16 +244,16 @@ function NavBar() {
         </nav>
 
         {/* Desktop CTAs / Profile info */}
-        <div className="hidden md:flex items-center gap-4">
+        <div className="hidden lg:flex items-center gap-3">
           {userToken ? (
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-3">
               <Link to="/profile" className="flex items-center gap-2 rounded-pill bg-glass px-4 py-2 hover:bg-glass/80 transition border border-glass-border">
                 <User className="h-4 w-4 text-primary animate-pulse" />
                 <span className="text-sm font-medium text-foreground">{userProfile?.name || report?.patient?.name || "Profile"}</span>
               </Link>
               <button
                 onClick={logout}
-                className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors border border-transparent hover:border-destructive/20"
+                className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors border border-transparent hover:border-destructive/20 cursor-pointer"
                 title="Log Out"
               >
                 <LogOut className="h-4 w-4" />
@@ -234,6 +261,15 @@ function NavBar() {
             </div>
           ) : (
             <>
+              {state.sampleMode && (
+                <button
+                  type="button"
+                  onClick={exitSampleMode}
+                  className="rounded-pill border border-amber/40 bg-amber/10 px-3 py-1.5 text-xs font-semibold text-amber cursor-pointer"
+                >
+                  Exit Sample
+                </button>
+              )}
               <Link to="/login" className="text-sm font-semibold text-muted-foreground hover:text-foreground transition-colors">
                 Sign In
               </Link>
@@ -248,20 +284,20 @@ function NavBar() {
           )}
         </div>
 
-        {/* Mobile menu toggle */}
+        {/* Mobile & Tablet menu toggle */}
         <button
           onClick={() => setIsOpen(!isOpen)}
-          className="flex md:hidden p-2 rounded-lg hover:bg-glass text-foreground transition"
+          className="flex lg:hidden p-2 rounded-lg hover:bg-glass text-foreground transition cursor-pointer"
           aria-label="Toggle Menu"
         >
           {isOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
         </button>
       </div>
 
-      {/* Mobile Navigation Dropdown */}
+      {/* Mobile & Tablet Navigation Dropdown */}
       {isOpen && (
-        <div className="md:hidden border-t border-border/30 bg-background/95 backdrop-blur-md px-6 py-6 space-y-4 shadow-xl">
-          {userToken ? (
+        <div className="lg:hidden border-t border-border/30 bg-background/95 backdrop-blur-md px-6 py-6 space-y-4 shadow-xl">
+          {showAppNav ? (
             <>
               <Link
                 to="/"
@@ -271,13 +307,15 @@ function NavBar() {
               >
                 Home
               </Link>
-              <Link
-                to="/dashboard"
-                onClick={() => setIsOpen(false)}
-                className="block text-base font-medium text-muted-foreground hover:text-foreground py-2 border-b border-border/10"
-              >
-                Dashboard
-              </Link>
+              {userToken && (
+                <Link
+                  to="/dashboard"
+                  onClick={() => setIsOpen(false)}
+                  className="block text-base font-medium text-muted-foreground hover:text-foreground py-2 border-b border-border/10"
+                >
+                  Dashboard
+                </Link>
+              )}
               <Link
                 to="/track"
                 onClick={() => setIsOpen(false)}
@@ -306,6 +344,38 @@ function NavBar() {
               >
                 My Care
               </Link>
+              {userToken && (
+                <>
+                  <Link
+                    to="/analyze"
+                    onClick={() => setIsOpen(false)}
+                    className="block text-base font-medium text-muted-foreground hover:text-foreground py-2 border-b border-border/10"
+                  >
+                    Analyze
+                  </Link>
+                  <Link
+                    to="/wellness"
+                    onClick={() => setIsOpen(false)}
+                    className="block text-base font-medium text-muted-foreground hover:text-foreground py-2 border-b border-border/10"
+                  >
+                    Wellness
+                  </Link>
+                  <Link
+                    to="/report"
+                    onClick={() => setIsOpen(false)}
+                    className="block text-base font-medium text-muted-foreground hover:text-foreground py-2 border-b border-border/10"
+                  >
+                    Report
+                  </Link>
+                  <Link
+                    to="/profile"
+                    onClick={() => setIsOpen(false)}
+                    className="block text-base font-medium text-muted-foreground hover:text-foreground py-2 border-b border-border/10"
+                  >
+                    Profile
+                  </Link>
+                </>
+              )}
               <Link
                 to="/settings"
                 onClick={() => setIsOpen(false)}
@@ -313,69 +383,66 @@ function NavBar() {
               >
                 Settings &amp; Privacy
               </Link>
-              <Link
-                to="/analyze"
-                onClick={() => setIsOpen(false)}
-                className="block text-base font-medium text-muted-foreground hover:text-foreground py-2 border-b border-border/10"
-              >
-                Analyze
-              </Link>
-              <Link
-                to="/wellness"
-                onClick={() => setIsOpen(false)}
-                className="block text-base font-medium text-muted-foreground hover:text-foreground py-2 border-b border-border/10"
-              >
-                Wellness
-              </Link>
-              <Link
-                to="/report"
-                onClick={() => setIsOpen(false)}
-                className="block text-base font-medium text-muted-foreground hover:text-foreground py-2 border-b border-border/10"
-              >
-                Report
-              </Link>
-              <Link
-                to="/profile"
-                onClick={() => setIsOpen(false)}
-                className="block text-base font-medium text-muted-foreground hover:text-foreground py-2 border-b border-border/10"
-              >
-                Profile
-              </Link>
-              <div className="pt-2 flex items-center justify-between">
-                <span className="text-sm font-medium text-foreground">
-                  Logged in as <strong className="text-primary">{userProfile?.name || report?.patient?.name || "Patient"}</strong>
-                </span>
-                <button
-                  onClick={() => { logout(); setIsOpen(false); }}
-                  className="flex items-center gap-1.5 text-sm font-medium text-destructive hover:underline"
-                >
-                  <LogOut className="h-4 w-4" /> Log Out
-                </button>
-              </div>
+              {userToken ? (
+                <div className="pt-2 flex items-center justify-between">
+                  <span className="text-sm font-medium text-foreground">
+                    Logged in as <strong className="text-primary">{userProfile?.name || report?.patient?.name || "Patient"}</strong>
+                  </span>
+                  <button
+                    onClick={() => { logout(); setIsOpen(false); }}
+                    className="flex items-center gap-1.5 text-sm font-medium text-destructive hover:underline cursor-pointer"
+                  >
+                    <LogOut className="h-4 w-4" /> Log Out
+                  </button>
+                </div>
+              ) : (
+                <div className="pt-2 flex items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => { exitSampleMode(); setIsOpen(false); }}
+                    className="rounded-pill border border-amber/40 bg-amber/10 px-4 py-2 text-xs font-semibold text-amber cursor-pointer"
+                  >
+                    Exit Sample Profile
+                  </button>
+                  <Link to="/login" onClick={() => setIsOpen(false)} className="text-sm font-semibold text-primary">
+                    Sign In
+                  </Link>
+                </div>
+              )}
             </>
           ) : (
             <>
-              <a
-                href="#features"
+              <Link
+                to="/"
+                hash="features"
                 onClick={() => setIsOpen(false)}
                 className="block text-base font-medium text-muted-foreground hover:text-foreground py-2 border-b border-border/10"
               >
                 Features
-              </a>
-              <a
-                href="#methodology"
+              </Link>
+              <Link
+                to="/"
+                hash="methodology"
                 onClick={() => setIsOpen(false)}
                 className="block text-base font-medium text-muted-foreground hover:text-foreground py-2 border-b border-border/10"
               >
                 Methodology
-              </a>
-              <a
-                href="#reviews"
+              </Link>
+              <Link
+                to="/"
+                hash="reviews"
                 onClick={() => setIsOpen(false)}
                 className="block text-base font-medium text-muted-foreground hover:text-foreground py-2 border-b border-border/10"
               >
                 Reviews
-              </a>
+              </Link>
+              <Link
+                to="/learn"
+                onClick={() => setIsOpen(false)}
+                className="block text-base font-medium text-muted-foreground hover:text-foreground py-2 border-b border-border/10"
+              >
+                Learn (PCOS/PMOS)
+              </Link>
               <div className="pt-4 flex flex-col gap-3">
                 <Link
                   to="/login"
