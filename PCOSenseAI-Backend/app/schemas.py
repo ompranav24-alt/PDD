@@ -22,6 +22,19 @@ class LabDataUpload(BaseModel):
     has_fshr_mut: bool = Field(default=False, description="FSHR gene mutation variant detected", example=True)
     has_ins_mut: bool = Field(default=False, description="INS gene mutation variant detected", example=True)
 
+    # Optional Extended Multi-Omics Labs & SNPs
+    total_testosterone: Optional[float] = None
+    shbg: Optional[float] = None
+    estradiol: Optional[float] = None
+    amh: Optional[float] = None
+    dheas: Optional[float] = None
+    hba1c: Optional[float] = None
+    triglycerides: Optional[float] = None
+    hdl: Optional[float] = None
+    cortisol: Optional[float] = None
+    ohp17: Optional[float] = None
+    snp_genotypes: Optional[Dict[str, str]] = None
+
 # ── Response / Output Schemas ──────────────────────────────────────────
 class PatientInfo(BaseModel):
     name: str
@@ -43,6 +56,17 @@ class DiagnosticMetrics(BaseModel):
     vitamin_d: float
     has_fshr_mut: bool
     has_ins_mut: bool
+    total_testosterone: Optional[float] = None
+    shbg: Optional[float] = None
+    estradiol: Optional[float] = None
+    amh: Optional[float] = None
+    dheas: Optional[float] = None
+    hba1c: Optional[float] = None
+    triglycerides: Optional[float] = None
+    hdl: Optional[float] = None
+    cortisol: Optional[float] = None
+    ohp17: Optional[float] = None
+    snp_genotypes: Optional[Dict[str, str]] = None
 
 class ManagementArea(BaseModel):
     area: str         # "Nutrition", "Activity", "Lifestyle"

@@ -1,11 +1,13 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { motion, AnimatePresence } from "framer-motion";
 import { useState, useEffect } from "react";
-import { ChevronDown, Share2, X, AlertTriangle, Upload } from "lucide-react";
+import { ChevronDown, Share2, X, AlertTriangle, Upload, GitBranch } from "lucide-react";
 import { RadialGauge } from "@/components/RadialGauge";
 import { Reveal } from "@/components/Reveal";
 import { ReportChat } from "@/components/ReportChat";
 import { useAppContext } from "@/store/AppContext";
+import { extractMultiOmicsFromReport } from "@/services/api";
+import { runPathwayEngine } from "@/lib/pathwayEngine";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/report")({
@@ -68,6 +70,8 @@ function ReportPage() {
     desc: "Endocrine indicators match clinical trends"
   };
 
+  const pathwaySummary = runPathwayEngine(extractMultiOmicsFromReport(r));
+
   const handleShare = () => {
     if (typeof window !== "undefined") {
       setTimeout(() => {
@@ -89,6 +93,20 @@ function ReportPage() {
       "",
       "Hormones & Labs:",
       ...r.hormones.map((h) => `  - ${h.name}: ${h.value} ${h.unit} (${h.status})`),
+      "",
+      "Metabolic & Steroidogenic Pathway Perturbation:",
+      ...pathwaySummary.pathway_scores.map(
+        (ps) => `  - ${ps.name}: ${ps.score}% (${ps.status}) — ${ps.summary}`
+      ),
+      ...(pathwaySummary.bottlenecks.length > 0
+        ? [
+            "",
+            "Detected Pathway Bottlenecks:",
+            ...pathwaySummary.bottlenecks.map((b) => `  - [${b.severity.toUpperCase()}] ${b.title}: ${b.mechanism}`),
+          ]
+        : []),
+      "",
+      `Pathway Narrative: ${pathwaySummary.clinical_narrative}`,
       "",
       "Disclaimer: App-generated educational observation from user-entered values. Never diagnoses PCOS/PMOS or prescribes treatment.",
     ];
@@ -339,6 +357,62 @@ function ReportPage() {
           </Reveal>
         </div>
       </div>
+
+      {/* Section 05: Metabolic & Steroidogenic Pathway Perturbation */}
+      <Reveal delay={0.28}>
+        <section className="mt-8 rounded-2xl border border-[#362146] bg-[#23142E]/90 p-6 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <SectionHeader n="05" title="Metabolic & Steroidogenic Pathway Perturbation" />
+            <Link
+              to="/insights"
+              className="no-print inline-flex items-center gap-1.5 rounded-pill border border-[#F48FB1]/40 bg-[#F48FB1]/10 px-4 py-2 text-xs font-semibold text-[#F48FB1] hover:bg-[#F48FB1]/20 transition"
+            >
+              <GitBranch className="h-3.5 w-3.5" /> Open Interactive Pathway Explorer
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {pathwaySummary.pathway_scores.map((ps) => {
+              const badgeColor =
+                ps.status === "Dysregulated"
+                  ? "text-[#F48FB1] border-[#F48FB1]/40 bg-[#F48FB1]/10"
+                  : ps.status === "Borderline"
+                  ? "text-[#FFB74D] border-[#FFB74D]/40 bg-[#FFB74D]/10"
+                  : "text-[#4DB6AC] border-[#4DB6AC]/40 bg-[#4DB6AC]/10";
+              return (
+                <div key={ps.id} className="rounded-xl border border-[#362146] bg-[#1A0E22] p-4 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-semibold text-foreground">{ps.shortName}</p>
+                    <span className={`rounded-pill border px-2 py-0.5 text-[10px] font-semibold ${badgeColor}`}>
+                      {ps.status}
+                    </span>
+                  </div>
+                  <p className="font-display text-2xl font-medium">{ps.score}%</p>
+                  <p className="text-[11px] text-muted-foreground leading-relaxed">{ps.summary}</p>
+                </div>
+              );
+            })}
+          </div>
+
+          {pathwaySummary.bottlenecks.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Key Enzymatic &amp; Signaling Bottlenecks</p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {pathwaySummary.bottlenecks.map((b) => (
+                  <div key={b.id} className="rounded-xl border border-[#362146] bg-[#1A0E22] p-3.5">
+                    <p className="text-xs font-semibold text-[#FFB74D]">{b.title}</p>
+                    <p className="mt-1 text-xs text-muted-foreground leading-relaxed">{b.mechanism}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <p className="text-xs text-muted-foreground leading-relaxed border-t border-[#362146] pt-3">
+            <strong className="text-foreground">Pathway Clinical Narrative:</strong> {pathwaySummary.clinical_narrative}
+          </p>
+        </section>
+      </Reveal>
 
       {/* Critical Alert */}
       <Reveal delay={0.3}>

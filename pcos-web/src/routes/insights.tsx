@@ -1,10 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { AlertCircle, CheckCircle2, HeartHandshake, Moon, Sparkles, TrendingUp } from "lucide-react";
+import { AlertCircle, CheckCircle2, GitBranch, HeartHandshake, Moon, Sparkles, TrendingUp } from "lucide-react";
 import { toast } from "sonner";
 import { useAppContext } from "@/store/AppContext";
 import { useCompanion } from "@/store/CompanionContext";
 import { URGENT_SUPPORT_BY_REGION } from "@/lib/companionData";
+import { MetabolicPathwayExplorer } from "@/components/MetabolicPathwayExplorer";
+import { extractMultiOmicsFromReport } from "@/services/api";
 
 export const Route = createFileRoute("/insights")({
   head: () => ({ meta: [{ title: "Insights — PCOSense / PMOS" }] }),
@@ -12,8 +14,9 @@ export const Route = createFileRoute("/insights")({
 });
 
 function InsightsPage() {
-  const { userToken } = useAppContext();
+  const { userToken, report } = useAppContext();
   const { state, updateState, enableSampleMode } = useCompanion();
+  const [activeSubTab, setActiveSubTab] = useState<"overview" | "pathways">("overview");
   const [periodDays, setPeriodDays] = useState<7 | 30 | 90>(30);
   const [stressLevel, setStressLevel] = useState(2);
   const [moodNote, setMoodNote] = useState("");
@@ -89,19 +92,55 @@ function InsightsPage() {
             Notice personal patterns over time with transparent data completeness and plain-language caveats. Correlations never prove causes, and this app never diagnoses PCOS/PMOS.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          {([7, 30, 90] as const).map((d) => (
-            <button
-              key={d}
-              type="button"
-              onClick={() => setPeriodDays(d)}
-              className={`rounded-pill px-4 py-2 text-xs font-semibold border cursor-pointer ${periodDays === d ? "bg-primary text-primary-foreground border-primary" : "bg-glass border-glass-border text-muted-foreground"}`}
-            >
-              {d} Days
-            </button>
-          ))}
-        </div>
+        {activeSubTab === "overview" && (
+          <div className="flex items-center gap-2">
+            {([7, 30, 90] as const).map((d) => (
+              <button
+                key={d}
+                type="button"
+                onClick={() => setPeriodDays(d)}
+                className={`rounded-pill px-4 py-2 text-xs font-semibold border cursor-pointer ${periodDays === d ? "bg-primary text-primary-foreground border-primary" : "bg-glass border-glass-border text-muted-foreground"}`}
+              >
+                {d} Days
+              </button>
+            ))}
+          </div>
+        )}
       </div>
+
+      {/* Sub-Tab Switcher */}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setActiveSubTab("overview")}
+          className={`inline-flex items-center gap-2 rounded-pill px-5 py-2.5 text-xs font-semibold border cursor-pointer transition-colors ${
+            activeSubTab === "overview"
+              ? "bg-primary text-primary-foreground border-primary"
+              : "bg-glass border-glass-border text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          <TrendingUp className="h-3.5 w-3.5" /> Descriptive Insights &amp; Wellbeing
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveSubTab("pathways")}
+          className={`inline-flex items-center gap-2 rounded-pill px-5 py-2.5 text-xs font-semibold border cursor-pointer transition-colors ${
+            activeSubTab === "pathways"
+              ? "bg-primary text-primary-foreground border-primary"
+              : "bg-glass border-glass-border text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          <GitBranch className="h-3.5 w-3.5" /> Metabolic Pathways
+        </button>
+      </div>
+
+      {activeSubTab === "pathways" ? (
+        <MetabolicPathwayExplorer
+          baseInput={extractMultiOmicsFromReport(report)}
+          usingSampleData={!report}
+        />
+      ) : (
+        <>
 
       {!userToken && !state.sampleMode && (
         <div className="glass rounded-2xl p-5 border border-primary/30 flex flex-wrap items-center justify-between gap-4">
@@ -268,6 +307,8 @@ function InsightsPage() {
           )}
         </form>
       </div>
+        </>
+      )}
     </main>
   );
 }

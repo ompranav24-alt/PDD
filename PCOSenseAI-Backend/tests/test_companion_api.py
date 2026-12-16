@@ -97,3 +97,54 @@ def test_upload_different_binary_files_produce_different_results(client: TestCli
     assert r1.status_code == 200 and r2.status_code == 200
     b1, b2 = r1.json(), r2.json()
     assert (b1["riskScore"], b1["diagnostics"], b1["phenotype"]) != (b2["riskScore"], b2["diagnostics"], b2["phenotype"])
+
+
+def test_multi_omics_analyze_and_vcf_upload(client: TestClient, monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    headers = _auth_headers(client)
+
+    analyze_resp = client.post(
+        "/api/analyze",
+        json={
+            "patient_name": "Meera",
+            "patient_age": 29,
+            "cycle_day": 14,
+            "cycle_phase": "Follicular",
+            "lh": 13.8,
+            "fsh": 5.0,
+            "free_testosterone": 78.0,
+            "fasting_insulin": 18.6,
+            "fasting_glucose": 98.0,
+            "vitamin_d": 22.0,
+            "has_fshr_mut": True,
+            "has_ins_mut": True,
+            "shbg": 21.0,
+            "total_testosterone": 68.0,
+            "hba1c": 5.8,
+            "triglycerides": 172.0,
+            "hdl": 41.0,
+            "dheas": 245.0,
+            "snp_genotypes": {"INSR": "CT (Risk)", "DENND1A": "AG (Risk)"},
+        },
+        headers=headers,
+    )
+    assert analyze_resp.status_code == 200
+    diag = analyze_resp.json()["diagnostics"]
+    assert diag["shbg"] == 21.0
+    assert diag["hba1c"] == 5.8
+    assert diag["snp_genotypes"]["DENND1A"] == "AG (Risk)"
+
+    vcf_txt = (
+        b"##fileformat=VCFv4.2\n"
+        b"#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tSAMPLE\n"
+        b"19\t7150583\trs2059807\tC\tT\t.\tPASS\t.\tGT\t0/1\n"
+        b"9\t126135629\trs2479106\tA\tG\t.\tPASS\t.\tGT\t0/1\n"
+        b"SHBG: 24.5\nHbA1c: 5.7\n"
+    )
+    upload_resp = client.post("/api/upload", files={"file": ("panel.vcf", vcf_txt, "text/plain")}, headers=headers)
+    assert upload_resp.status_code == 200
+    u_diag = upload_resp.json()["diagnostics"]
+    assert u_diag["shbg"] == 24.5
+    assert u_diag["hba1c"] == 5.7
+    assert "INSR" in (u_diag.get("snp_genotypes") or {})
+    assert "DENND1A" in (u_diag.get("snp_genotypes") or {})

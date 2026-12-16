@@ -211,7 +211,18 @@ def analyze_lab_data(data: LabDataUpload):
                 homa_ir=homa_ir,
                 vitamin_d=data.vitamin_d,
                 has_fshr_mut=data.has_fshr_mut,
-                has_ins_mut=data.has_ins_mut
+                has_ins_mut=data.has_ins_mut,
+                total_testosterone=data.total_testosterone,
+                shbg=data.shbg,
+                estradiol=data.estradiol,
+                amh=data.amh,
+                dheas=data.dheas,
+                hba1c=data.hba1c,
+                triglycerides=data.triglycerides,
+                hdl=data.hdl,
+                cortisol=data.cortisol,
+                ohp17=data.ohp17,
+                snp_genotypes=data.snp_genotypes,
             ),
             contributors=contributors,
             management=management,
@@ -344,13 +355,36 @@ def _extract_lab_values_from_bytes(file_bytes: bytes, filename: str) -> LabDataU
     age_val, _ = _find_num([r"\bage\b[^0-9]{0,10}(\d{1,3})"], 28)
     day_val, _ = _find_num([r"cycle\s*day[^0-9]{0,10}(\d{1,2})"], 14)
 
-    has_fshr = bool(re.search(r"fshr.*(mut|variant|positive|detected)", text, flags=re.IGNORECASE))
-    has_ins = bool(re.search(r"\bins\b.*(mut|variant|positive|detected)", text, flags=re.IGNORECASE))
+    has_fshr = bool(re.search(r"fshr|rs6166", text, flags=re.IGNORECASE))
+    has_ins = bool(re.search(r"\bins\b|\binsr\b|rs2059807", text, flags=re.IGNORECASE))
+
+    shbg_val, f_shbg = _find_num([r"\bshbg\b[^0-9]{0,20}(\d+(?:\.\d+)?)"], 0.0)
+    tot_t_val, f_tot_t = _find_num([r"total\s+testosterone[^0-9]{0,20}(\d+(?:\.\d+)?)"], 0.0)
+    e2_val, f_e2 = _find_num([r"estradiol[^0-9]{0,20}(\d+(?:\.\d+)?)"], 0.0)
+    amh_val, f_amh = _find_num([r"\bamh\b[^0-9]{0,20}(\d+(?:\.\d+)?)"], 0.0)
+    dheas_val, f_dheas = _find_num([r"dhea[\-\s]*s[^0-9]{0,20}(\d+(?:\.\d+)?)"], 0.0)
+    a1c_val, f_a1c = _find_num([r"hba1c[^0-9]{0,20}(\d+(?:\.\d+)?)"], 0.0)
+    tg_val, f_tg = _find_num([r"triglycerides[^0-9]{0,20}(\d+(?:\.\d+)?)"], 0.0)
+    hdl_val, f_hdl = _find_num([r"\bhdl\b[^0-9]{0,20}(\d+(?:\.\d+)?)"], 0.0)
+
+    snps: dict[str, str] = {}
+    snp_map = {
+        "INSR": r"(?:rs2059807|INSR)[^\r\n]{0,40}(0/1|1/1|AG|AA|GG|variant|risk)",
+        "THADA": r"(?:rs13429458|THADA)[^\r\n]{0,40}(0/1|1/1|AC|AA|CC|variant|risk)",
+        "DENND1A": r"(?:rs2479106|DENND1A)[^\r\n]{0,40}(0/1|1/1|AG|AA|GG|variant|risk)",
+        "LHCGR": r"(?:rs13405728|LHCGR)[^\r\n]{0,40}(0/1|1/1|CT|TT|CC|variant|risk)",
+        "FSHR": r"(?:rs6166|FSHR)[^\r\n]{0,40}(0/1|1/1|AG|AA|GG|variant|risk)",
+    }
+    for gene, pat in snp_map.items():
+        sm = re.search(pat, text, flags=re.IGNORECASE)
+        if sm:
+            gt = sm.group(1)
+            snps[gene] = f"{gt} (risk variant)" if gt in ("0/1", "1/1", "AG", "AC", "CT") or "variant" in gt.lower() or "risk" in gt.lower() else gt
 
     name_match = re.search(r"patient\s*name\s*[:\-]\s*([A-Za-z][A-Za-z .'-]{1,40})", text, flags=re.IGNORECASE)
     patient_name = name_match.group(1).strip() if name_match else (os.path.splitext(os.path.basename(filename))[0] or "Patient")
 
-    matched_any = any([f_lh, f_fsh, f_testo, f_ins, f_glu, f_vit, has_fshr, has_ins])
+    matched_any = any([f_lh, f_fsh, f_testo, f_ins, f_glu, f_vit, f_shbg, f_tot_t, f_e2, f_amh, f_dheas, f_a1c, f_tg, f_hdl, bool(snps)])
     if matched_any:
         return LabDataUpload(
             patient_name=patient_name[:60],
@@ -365,6 +399,15 @@ def _extract_lab_values_from_bytes(file_bytes: bytes, filename: str) -> LabDataU
             vitamin_d=vit_val,
             has_fshr_mut=has_fshr,
             has_ins_mut=has_ins,
+            total_testosterone=tot_t_val if f_tot_t else None,
+            shbg=shbg_val if f_shbg else None,
+            estradiol=e2_val if f_e2 else None,
+            amh=amh_val if f_amh else None,
+            dheas=dheas_val if f_dheas else None,
+            hba1c=a1c_val if f_a1c else None,
+            triglycerides=tg_val if f_tg else None,
+            hdl=hdl_val if f_hdl else None,
+            snp_genotypes=snps or None,
         )
 
     if len(file_bytes) > 128:

@@ -1,10 +1,11 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { motion, AnimatePresence } from "framer-motion";
-import { Dna, TestTube, Syringe, Upload, Check, Sliders, FileText, AlertTriangle } from "lucide-react";
-import { useState, useEffect, useRef } from "react";
+import { Dna, TestTube, Syringe, Upload, Check, Sliders, FileText, AlertTriangle, GitBranch, ChevronDown } from "lucide-react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { Reveal } from "@/components/Reveal";
 import { useAppContext } from "@/store/AppContext";
-import { fetchAnalysis, uploadMedicalReport } from "@/services/api";
+import { fetchAnalysis, uploadMedicalReport, extractMultiOmicsFromReport } from "@/services/api";
+import { runPathwayEngine } from "@/lib/pathwayEngine";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -30,7 +31,7 @@ const cards = [
 const stages = ["Reading File Data", "Extracting Markers", "Scoring Risk Metrics", "Generating Report Bundle"];
 
 function AnalyzePage() {
-  const { setReport, userToken, userProfile } = useAppContext();
+  const { report, setReport, userToken, userProfile } = useAppContext();
   const navigate = useNavigate();
   const [open, setOpen] = useState<string | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
@@ -51,6 +52,50 @@ function AnalyzePage() {
   const [vitaminD, setVitaminD] = useState(30.0);
   const [hasFshrMut, setHasFshrMut] = useState(false);
   const [hasInsMut, setHasInsMut] = useState(false);
+  const [showExtendedOmics, setShowExtendedOmics] = useState(false);
+  const [shbg, setShbg] = useState("");
+  const [totalTestosterone, setTotalTestosterone] = useState("");
+  const [hba1c, setHba1c] = useState("");
+  const [triglycerides, setTriglycerides] = useState("");
+  const [hdl, setHdl] = useState("");
+  const [dheas, setDheas] = useState("");
+  const [estradiol, setEstradiol] = useState("");
+  const [hasThadaMut, setHasThadaMut] = useState(false);
+  const [hasDennd1aMut, setHasDennd1aMut] = useState(false);
+  const [hasLhcgrMut, setHasLhcgrMut] = useState(false);
+
+  const pathwayPreview = useMemo(() => {
+    if (activeTab === "upload" && report) {
+      return runPathwayEngine(extractMultiOmicsFromReport(report));
+    }
+    const snpGenotypes: Record<string, string> = {};
+    if (hasInsMut) snpGenotypes.INSR = "CT (Risk)";
+    if (hasFshrMut) snpGenotypes.FSHR = "AG (Risk)";
+    if (hasThadaMut) snpGenotypes.THADA = "AC (Risk)";
+    if (hasDennd1aMut) snpGenotypes.DENND1A = "AG (Risk)";
+    if (hasLhcgrMut) snpGenotypes.LHCGR = "CT (Risk)";
+    return runPathwayEngine({
+      lh: Number(lh) || 5.0,
+      fsh: Number(fsh) || 5.0,
+      freeTestosterone: Number(freeTestosterone) || 30.0,
+      fastingInsulin: Number(fastingInsulin) || 5.0,
+      fastingGlucose: Number(fastingGlucose) || 80.0,
+      shbg: shbg ? Number(shbg) : undefined,
+      totalTestosterone: totalTestosterone ? Number(totalTestosterone) : undefined,
+      hba1c: hba1c ? Number(hba1c) : undefined,
+      triglycerides: triglycerides ? Number(triglycerides) : undefined,
+      hdl: hdl ? Number(hdl) : undefined,
+      dheas: dheas ? Number(dheas) : undefined,
+      estradiol: estradiol ? Number(estradiol) : undefined,
+      hasFshrMut,
+      hasInsMut,
+      snpGenotypes: Object.keys(snpGenotypes).length > 0 ? snpGenotypes : undefined,
+    });
+  }, [
+    activeTab, report, lh, fsh, freeTestosterone, fastingInsulin, fastingGlucose,
+    shbg, totalTestosterone, hba1c, triglycerides, hdl, dheas, estradiol,
+    hasFshrMut, hasInsMut, hasThadaMut, hasDennd1aMut, hasLhcgrMut,
+  ]);
 
   useEffect(() => {
     // Redirect if not logged in
@@ -114,7 +159,14 @@ function AnalyzePage() {
     }, 700);
 
     try {
-      const payload = {
+      const snpGenotypes: Record<string, string> = {};
+      if (hasInsMut) snpGenotypes.INSR = "CT (Risk)";
+      if (hasFshrMut) snpGenotypes.FSHR = "AG (Risk)";
+      if (hasThadaMut) snpGenotypes.THADA = "AC (Risk)";
+      if (hasDennd1aMut) snpGenotypes.DENND1A = "AG (Risk)";
+      if (hasLhcgrMut) snpGenotypes.LHCGR = "CT (Risk)";
+
+      const payload: Record<string, unknown> = {
         patient_name: patientName,
         patient_age: Number(patientAge),
         cycle_day: Number(cycleDay),
@@ -126,7 +178,15 @@ function AnalyzePage() {
         fasting_glucose: Number(fastingGlucose),
         vitamin_d: Number(vitaminD),
         has_fshr_mut: hasFshrMut,
-        has_ins_mut: hasInsMut
+        has_ins_mut: hasInsMut,
+        ...(shbg ? { shbg: Number(shbg) } : {}),
+        ...(totalTestosterone ? { total_testosterone: Number(totalTestosterone) } : {}),
+        ...(hba1c ? { hba1c: Number(hba1c) } : {}),
+        ...(triglycerides ? { triglycerides: Number(triglycerides) } : {}),
+        ...(hdl ? { hdl: Number(hdl) } : {}),
+        ...(dheas ? { dheas: Number(dheas) } : {}),
+        ...(estradiol ? { estradiol: Number(estradiol) } : {}),
+        ...(Object.keys(snpGenotypes).length > 0 ? { snp_genotypes: snpGenotypes } : {}),
       };
 
       const liveReport = await fetchAnalysis(payload);
@@ -440,6 +500,69 @@ function AnalyzePage() {
                   </div>
                 </div>
 
+                {/* Extended Multi-Omics & SNP Overlay (Optional) */}
+                <div className="border-t border-border/10 pt-4">
+                  <button
+                    type="button"
+                    onClick={() => setShowExtendedOmics((prev) => !prev)}
+                    className="flex w-full items-center justify-between rounded-xl border border-glass-border bg-glass px-4 py-3 text-left text-xs font-semibold text-foreground cursor-pointer hover:bg-glass/80"
+                  >
+                    <span className="flex items-center gap-2">
+                      <GitBranch className="h-4 w-4 text-primary" />
+                      Extended Multi-Omics &amp; SNP Overlay (Optional — SHBG, HbA1c, Lipids, DHEA-S, SNPs)
+                    </span>
+                    <ChevronDown className={`h-4 w-4 transition-transform ${showExtendedOmics ? "rotate-180" : ""}`} />
+                  </button>
+                  {showExtendedOmics && (
+                    <div className="mt-4 space-y-4 rounded-xl border border-glass-border/60 bg-background/40 p-4">
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                        <label className="block">
+                          <span className="text-[11px] text-muted-foreground mb-1 block">SHBG (nmol/L)</span>
+                          <input type="number" step="0.1" placeholder="e.g. 24" value={shbg} onChange={(e) => setShbg(e.target.value)} className="w-full bg-glass border border-glass-border rounded-xl px-3 py-2 text-xs text-foreground outline-none focus:border-primary" />
+                        </label>
+                        <label className="block">
+                          <span className="text-[11px] text-muted-foreground mb-1 block">Total Testosterone (ng/dL)</span>
+                          <input type="number" step="0.1" placeholder="e.g. 64" value={totalTestosterone} onChange={(e) => setTotalTestosterone(e.target.value)} className="w-full bg-glass border border-glass-border rounded-xl px-3 py-2 text-xs text-foreground outline-none focus:border-primary" />
+                        </label>
+                        <label className="block">
+                          <span className="text-[11px] text-muted-foreground mb-1 block">HbA1c (%)</span>
+                          <input type="number" step="0.1" placeholder="e.g. 5.8" value={hba1c} onChange={(e) => setHba1c(e.target.value)} className="w-full bg-glass border border-glass-border rounded-xl px-3 py-2 text-xs text-foreground outline-none focus:border-primary" />
+                        </label>
+                        <label className="block">
+                          <span className="text-[11px] text-muted-foreground mb-1 block">Estradiol (pg/mL)</span>
+                          <input type="number" step="0.1" placeholder="e.g. 48" value={estradiol} onChange={(e) => setEstradiol(e.target.value)} className="w-full bg-glass border border-glass-border rounded-xl px-3 py-2 text-xs text-foreground outline-none focus:border-primary" />
+                        </label>
+                        <label className="block">
+                          <span className="text-[11px] text-muted-foreground mb-1 block">Triglycerides (mg/dL)</span>
+                          <input type="number" step="1" placeholder="e.g. 165" value={triglycerides} onChange={(e) => setTriglycerides(e.target.value)} className="w-full bg-glass border border-glass-border rounded-xl px-3 py-2 text-xs text-foreground outline-none focus:border-primary" />
+                        </label>
+                        <label className="block">
+                          <span className="text-[11px] text-muted-foreground mb-1 block">HDL (mg/dL)</span>
+                          <input type="number" step="1" placeholder="e.g. 42" value={hdl} onChange={(e) => setHdl(e.target.value)} className="w-full bg-glass border border-glass-border rounded-xl px-3 py-2 text-xs text-foreground outline-none focus:border-primary" />
+                        </label>
+                        <label className="block">
+                          <span className="text-[11px] text-muted-foreground mb-1 block">DHEA-S (µg/dL)</span>
+                          <input type="number" step="1" placeholder="e.g. 240" value={dheas} onChange={(e) => setDheas(e.target.value)} className="w-full bg-glass border border-glass-border rounded-xl px-3 py-2 text-xs text-foreground outline-none focus:border-primary" />
+                        </label>
+                      </div>
+                      <div className="flex flex-wrap gap-4 pt-1">
+                        <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
+                          <input type="checkbox" checked={hasThadaMut} onChange={(e) => setHasThadaMut(e.target.checked)} className="accent-primary" />
+                          THADA (rs13429458)
+                        </label>
+                        <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
+                          <input type="checkbox" checked={hasDennd1aMut} onChange={(e) => setHasDennd1aMut(e.target.checked)} className="accent-primary" />
+                          DENND1A (rs2479106)
+                        </label>
+                        <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
+                          <input type="checkbox" checked={hasLhcgrMut} onChange={(e) => setHasLhcgrMut(e.target.checked)} className="accent-primary" />
+                          LHCGR (rs13405728)
+                        </label>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
                 <div className="pt-2">
                   <button
                     type="submit"
@@ -453,6 +576,60 @@ function AnalyzePage() {
             </motion.div>
           )}
         </AnimatePresence>
+
+        {/* Pathway Dysregulation Summary Preview Card */}
+        <section className="mt-8 rounded-2xl border border-[#362146] bg-[#23142E]/90 p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-[11px] uppercase tracking-[0.2em] text-[#F48FB1]">Step 2 Output Preview · Multi-Omics Engine</p>
+              <h2 className="font-display text-xl font-medium text-foreground mt-0.5">Pathway Dysregulation Summary</h2>
+            </div>
+            <span className="rounded-pill border border-[#362146] bg-[#1A0E22] px-3 py-1 text-[11px] text-muted-foreground">
+              HOMA-IR {pathwayPreview.derived_metrics.homa_ir} · LH:FSH {pathwayPreview.derived_metrics.lh_fsh_ratio} ·{" "}
+              {pathwayPreview.has_genomic_data ? "SNP Overlay Active" : "Biochemical Mode"}
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {pathwayPreview.pathway_scores.map((ps) => {
+              const badgeColor =
+                ps.status === "Dysregulated"
+                  ? "text-[#F48FB1] border-[#F48FB1]/40 bg-[#F48FB1]/10"
+                  : ps.status === "Borderline"
+                  ? "text-[#FFB74D] border-[#FFB74D]/40 bg-[#FFB74D]/10"
+                  : "text-[#4DB6AC] border-[#4DB6AC]/40 bg-[#4DB6AC]/10";
+              return (
+                <div key={ps.id} className="rounded-xl border border-[#362146] bg-[#1A0E22] p-3.5 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-semibold text-foreground truncate">{ps.shortName}</p>
+                    <span className={`rounded-pill border px-2 py-0.5 text-[10px] font-semibold ${badgeColor}`}>
+                      {ps.status}
+                    </span>
+                  </div>
+                  <div className="flex items-baseline justify-between">
+                    <span className="font-display text-2xl font-medium">{ps.score}%</span>
+                    <span className="text-[11px] text-muted-foreground">dysregulation</span>
+                  </div>
+                  <div className="h-1.5 w-full rounded-full bg-[#2B1938] overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all duration-300"
+                      style={{
+                        width: `${ps.score}%`,
+                        backgroundColor:
+                          ps.status === "Dysregulated" ? "#F48FB1" : ps.status === "Borderline" ? "#FFB74D" : "#4DB6AC",
+                      }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          {pathwayPreview.bottlenecks.length > 0 && (
+            <p className="text-xs text-muted-foreground">
+              <strong className="text-[#FFB74D]">Primary Bottleneck:</strong> {pathwayPreview.bottlenecks[0].title} —{" "}
+              {pathwayPreview.bottlenecks[0].mechanism}
+            </p>
+          )}
+        </section>
       </div>
 
       {/* Progress Overlay */}

@@ -1,4 +1,5 @@
 import { Report } from "../lib/mockData";
+import { SAMPLE_MULTI_OMICS_INPUT, type MultiOmicsInput } from "../lib/pathwayEngine";
 import { API_BASE_URL, Msg } from "../store/AppContext";
 
 function authHeaders(extra: Record<string, string> = {}): Record<string, string> {
@@ -95,7 +96,53 @@ export function mapBackendToReport(b: any): Report {
       { day: "Sun", type: "Rest", color: "muted" }
     ],
     cyclePhase: b.cyclePhase,
-    cycleDay: b.cycleDay
+    cycleDay: b.cycleDay,
+    multiOmics: {
+      lh: b.diagnostics.lh,
+      fsh: b.diagnostics.fsh,
+      freeTestosterone: b.diagnostics.free_testosterone,
+      totalTestosterone: b.diagnostics.total_testosterone ?? undefined,
+      estradiol: b.diagnostics.estradiol ?? undefined,
+      amh: b.diagnostics.amh ?? undefined,
+      dheas: b.diagnostics.dheas ?? undefined,
+      shbg: b.diagnostics.shbg ?? undefined,
+      fastingInsulin: b.diagnostics.fasting_insulin,
+      fastingGlucose: b.diagnostics.fasting_glucose,
+      homaIr: b.diagnostics.homa_ir,
+      hba1c: b.diagnostics.hba1c ?? undefined,
+      triglycerides: b.diagnostics.triglycerides ?? undefined,
+      hdl: b.diagnostics.hdl ?? undefined,
+      cortisol: b.diagnostics.cortisol ?? undefined,
+      ohp17: b.diagnostics.ohp17 ?? undefined,
+      hasGenomicData: Boolean(
+        b.diagnostics.snp_genotypes ||
+        b.diagnostics.has_fshr_mut ||
+        b.diagnostics.has_ins_mut
+      ),
+      snps: b.diagnostics.snp_genotypes || (b.diagnostics.has_fshr_mut || b.diagnostics.has_ins_mut
+        ? {
+            ...(b.diagnostics.has_fshr_mut ? { FSHR: "rs6166 variant detected" } : {}),
+            ...(b.diagnostics.has_ins_mut ? { INSR: "rs2059807 / INS variant detected" } : {}),
+          }
+        : undefined),
+    },
+  };
+}
+
+export function extractMultiOmicsFromReport(report?: Report | null): MultiOmicsInput {
+  if (!report) return SAMPLE_MULTI_OMICS_INPUT;
+  if (report.multiOmics) return report.multiOmics;
+  const findVal = (name: string, fallback: number) =>
+    report.hormones.find((h) => h.name.toLowerCase().includes(name.toLowerCase()))?.value ?? fallback;
+  return {
+    lh: findVal("LH", 14.2),
+    fsh: findVal("FSH", 5.1),
+    freeTestosterone: findVal("Free Testosterone", 50),
+    amh: findVal("AMH", 4.5),
+    shbg: findVal("SHBG", 28),
+    fastingInsulin: findVal("Fasting Insulin", 14),
+    fastingGlucose: findVal("Fasting Glucose", 92),
+    hasGenomicData: false,
   };
 }
 
