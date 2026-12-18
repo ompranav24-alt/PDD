@@ -84,6 +84,7 @@ class AnalysisResponse(BaseModel):
     contributors: List[ContributorItem]
     management: List[ManagementArea]
     disclaimer: str
+    ml_insights: Optional[Dict[str, Any]] = None
 
 # ── Chat Support Schemas ───────────────────────────────────────────────
 class ChatMessage(BaseModel):

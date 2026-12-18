@@ -148,3 +148,55 @@ def test_multi_omics_analyze_and_vcf_upload(client: TestClient, monkeypatch):
     assert u_diag["hba1c"] == 5.7
     assert "INSR" in (u_diag.get("snp_genotypes") or {})
     assert "DENND1A" in (u_diag.get("snp_genotypes") or {})
+
+
+def test_ml_model_info_and_predict_endpoints(client: TestClient):
+    headers = _auth_headers(client)
+
+    info_resp = client.get("/api/ml/model-info", headers=headers)
+    assert info_resp.status_code == 200
+    info = info_resp.json()
+    assert info["model_name"] == "PCOSense-LogReg-L2-v1"
+    assert info["dataset_size"] == 420
+    assert info["metrics"]["test_accuracy"] >= 0.9
+    assert info["metrics"]["roc_auc"] >= 0.9
+    assert len(info["feature_importances"]) == 12
+
+    high_risk_payload = {
+        "patient_name": "HighRisk",
+        "patient_age": 27,
+        "cycle_day": 45,
+        "cycle_phase": "Follicular",
+        "lh": 16.5,
+        "fsh": 5.0,
+        "free_testosterone": 85.0,
+        "fasting_insulin": 22.0,
+        "fasting_glucose": 102.0,
+        "vitamin_d": 16.0,
+        "has_fshr_mut": True,
+        "has_ins_mut": True,
+    }
+    low_risk_payload = {
+        "patient_name": "LowRisk",
+        "patient_age": 29,
+        "cycle_day": 14,
+        "cycle_phase": "Follicular",
+        "lh": 5.0,
+        "fsh": 6.0,
+        "free_testosterone": 25.0,
+        "fasting_insulin": 6.0,
+        "fasting_glucose": 82.0,
+        "vitamin_d": 38.0,
+        "has_fshr_mut": False,
+        "has_ins_mut": False,
+    }
+    r_high = client.post("/api/ml/predict", json=high_risk_payload, headers=headers)
+    r_low = client.post("/api/ml/predict", json=low_risk_payload, headers=headers)
+    assert r_high.status_code == 200 and r_low.status_code == 200
+    assert r_high.json()["ml_prediction"] == "PCOS Positive"
+    assert r_low.json()["ml_prediction"] == "PCOS Negative"
+    assert r_high.json()["ml_probability"] > r_low.json()["ml_probability"]
+
+    analyze_resp = client.post("/api/analyze", json=high_risk_payload, headers=headers)
+    assert analyze_resp.status_code == 200
+    assert analyze_resp.json()["ml_insights"]["ml_prediction"] == "PCOS Positive"

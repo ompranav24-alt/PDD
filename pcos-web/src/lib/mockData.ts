@@ -68,6 +68,7 @@ export const mockReport = {
   cyclePhase: "Follicular",
   cycleDay: 8,
   multiOmics: undefined as import("./pathwayEngine").MultiOmicsInput | undefined,
+  mlInsights: undefined as import("./mlPredictor").MlInsightsResult | undefined,
 };
 
 export type Report = typeof mockReport;

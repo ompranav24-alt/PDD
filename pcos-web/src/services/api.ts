@@ -126,6 +126,7 @@ export function mapBackendToReport(b: any): Report {
           }
         : undefined),
     },
+    mlInsights: b.ml_insights ?? undefined,
   };
 }
 

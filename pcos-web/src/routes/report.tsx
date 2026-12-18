@@ -5,8 +5,10 @@ import { ChevronDown, Share2, X, AlertTriangle, Upload, GitBranch } from "lucide
 import { RadialGauge } from "@/components/RadialGauge";
 import { Reveal } from "@/components/Reveal";
 import { ReportChat } from "@/components/ReportChat";
+import { MlModelInsightsCard } from "@/components/MlModelInsightsCard";
 import { useAppContext } from "@/store/AppContext";
 import { extractMultiOmicsFromReport } from "@/services/api";
+import { extractMlInsightsFromReport } from "@/lib/mlPredictor";
 import { runPathwayEngine } from "@/lib/pathwayEngine";
 import { toast } from "sonner";
 
@@ -71,6 +73,7 @@ function ReportPage() {
   };
 
   const pathwaySummary = runPathwayEngine(extractMultiOmicsFromReport(r));
+  const mlSummary = extractMlInsightsFromReport(r);
 
   const handleShare = () => {
     if (typeof window !== "undefined") {
@@ -107,6 +110,13 @@ function ReportPage() {
         : []),
       "",
       `Pathway Narrative: ${pathwaySummary.clinical_narrative}`,
+      "",
+      "Trained ML Clinical Dataset Assessment:",
+      `  - Model: ${mlSummary.model_name} (${mlSummary.dataset_size} clinical profiles, ROC-AUC ${mlSummary.metrics.roc_auc.toFixed(2)})`,
+      `  - Prediction: ${mlSummary.ml_prediction} (${mlSummary.ml_probability}% probability, ${mlSummary.confidence_tier})`,
+      ...mlSummary.top_feature_contributions.map(
+        (c) => `  - ${c.label} (${c.value}): ${c.contribution > 0 ? `+${c.contribution}` : c.contribution} log-odds`
+      ),
       "",
       "Disclaimer: App-generated educational observation from user-entered values. Never diagnoses PCOS/PMOS or prescribes treatment.",
     ];
@@ -411,6 +421,14 @@ function ReportPage() {
           <p className="text-xs text-muted-foreground leading-relaxed border-t border-[#362146] pt-3">
             <strong className="text-foreground">Pathway Clinical Narrative:</strong> {pathwaySummary.clinical_narrative}
           </p>
+        </section>
+      </Reveal>
+
+      {/* Section 06: Trained ML Clinical Dataset Assessment */}
+      <Reveal delay={0.29}>
+        <section className="mt-8 space-y-4">
+          <SectionHeader n="06" title="Trained ML Clinical Dataset Assessment" />
+          <MlModelInsightsCard insights={mlSummary} />
         </section>
       </Reveal>
 

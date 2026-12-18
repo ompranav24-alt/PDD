@@ -8,6 +8,7 @@ from google import genai
 from google.genai import types
 from pydantic import ValidationError
 from app.routers.auth import get_current_user
+from app.ml_predictor import predict_pcos_ml, get_ml_model_info
 from app.schemas import LabDataUpload, AnalysisResponse, PatientInfo, ContributorItem, DiagnosticMetrics, ManagementArea
 from typing import List
 
@@ -192,7 +193,20 @@ def analyze_lab_data(data: LabDataUpload):
         ]
         
         disclaimer = "PCOSense AI delivers clinical educational insights derived from standard endocrinology benchmarks. This does not substitute for licensed diagnostic determinations or individual medical interventions."
-        
+
+        ml_insights = predict_pcos_ml(
+            patient_age=data.patient_age,
+            lh=data.lh,
+            fsh=data.fsh,
+            free_testosterone=data.free_testosterone,
+            fasting_insulin=data.fasting_insulin,
+            fasting_glucose=data.fasting_glucose,
+            vitamin_d=data.vitamin_d,
+            cycle_day=data.cycle_day,
+            has_fshr_mut=data.has_fshr_mut,
+            has_ins_mut=data.has_ins_mut,
+        )
+
         # 7. Package complete Analysis response
         response = AnalysisResponse(
             patient=PatientInfo(name=data.patient_name, age=data.patient_age),
@@ -226,12 +240,36 @@ def analyze_lab_data(data: LabDataUpload):
             ),
             contributors=contributors,
             management=management,
-            disclaimer=disclaimer
+            disclaimer=disclaimer,
+            ml_insights=ml_insights,
         )
         return response
         
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Diagnostic computation error: {str(e)}")
+
+
+@router.get("/ml/model-info")
+def ml_model_info():
+    """Return trained PCOS ML dataset statistics, validation metrics, and feature weights."""
+    return get_ml_model_info()
+
+
+@router.post("/ml/predict")
+def ml_predict_endpoint(data: LabDataUpload):
+    """Run direct inference using the trained PCOSense clinical ML model."""
+    return predict_pcos_ml(
+        patient_age=data.patient_age,
+        lh=data.lh,
+        fsh=data.fsh,
+        free_testosterone=data.free_testosterone,
+        fasting_insulin=data.fasting_insulin,
+        fasting_glucose=data.fasting_glucose,
+        vitamin_d=data.vitamin_d,
+        cycle_day=data.cycle_day,
+        has_fshr_mut=data.has_fshr_mut,
+        has_ins_mut=data.has_ins_mut,
+    )
 
 
 PARSER_PROMPT = """

@@ -1,11 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { AlertCircle, CheckCircle2, GitBranch, HeartHandshake, Moon, Sparkles, TrendingUp } from "lucide-react";
+import { AlertCircle, BrainCircuit, CheckCircle2, GitBranch, HeartHandshake, Moon, Sparkles, TrendingUp } from "lucide-react";
 import { toast } from "sonner";
 import { useAppContext } from "@/store/AppContext";
 import { useCompanion } from "@/store/CompanionContext";
 import { URGENT_SUPPORT_BY_REGION } from "@/lib/companionData";
 import { MetabolicPathwayExplorer } from "@/components/MetabolicPathwayExplorer";
+import { MlModelInsightsCard } from "@/components/MlModelInsightsCard";
+import { extractMlInsightsFromReport } from "@/lib/mlPredictor";
 import { extractMultiOmicsFromReport } from "@/services/api";
 
 export const Route = createFileRoute("/insights")({
@@ -16,7 +18,7 @@ export const Route = createFileRoute("/insights")({
 function InsightsPage() {
   const { userToken, report } = useAppContext();
   const { state, updateState, enableSampleMode } = useCompanion();
-  const [activeSubTab, setActiveSubTab] = useState<"overview" | "pathways">("overview");
+  const [activeSubTab, setActiveSubTab] = useState<"overview" | "pathways" | "ml">("overview");
   const [periodDays, setPeriodDays] = useState<7 | 30 | 90>(30);
   const [stressLevel, setStressLevel] = useState(2);
   const [moodNote, setMoodNote] = useState("");
@@ -132,6 +134,17 @@ function InsightsPage() {
         >
           <GitBranch className="h-3.5 w-3.5" /> Metabolic Pathways
         </button>
+        <button
+          type="button"
+          onClick={() => setActiveSubTab("ml")}
+          className={`inline-flex items-center gap-2 rounded-pill px-5 py-2.5 text-xs font-semibold border cursor-pointer transition-colors ${
+            activeSubTab === "ml"
+              ? "bg-primary text-primary-foreground border-primary"
+              : "bg-glass border-glass-border text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          <BrainCircuit className="h-3.5 w-3.5" /> ML Model &amp; Dataset
+        </button>
       </div>
 
       {activeSubTab === "pathways" ? (
@@ -139,6 +152,8 @@ function InsightsPage() {
           baseInput={extractMultiOmicsFromReport(report)}
           usingSampleData={!report}
         />
+      ) : activeSubTab === "ml" ? (
+        <MlModelInsightsCard insights={extractMlInsightsFromReport(report)} />
       ) : (
         <>
 

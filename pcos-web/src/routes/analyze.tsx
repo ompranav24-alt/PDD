@@ -6,6 +6,8 @@ import { Reveal } from "@/components/Reveal";
 import { useAppContext } from "@/store/AppContext";
 import { fetchAnalysis, uploadMedicalReport, extractMultiOmicsFromReport } from "@/services/api";
 import { runPathwayEngine } from "@/lib/pathwayEngine";
+import { predictPcosMlLocal, extractMlInsightsFromReport } from "@/lib/mlPredictor";
+import { MlModelInsightsCard } from "@/components/MlModelInsightsCard";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -95,6 +97,27 @@ function AnalyzePage() {
     activeTab, report, lh, fsh, freeTestosterone, fastingInsulin, fastingGlucose,
     shbg, totalTestosterone, hba1c, triglycerides, hdl, dheas, estradiol,
     hasFshrMut, hasInsMut, hasThadaMut, hasDennd1aMut, hasLhcgrMut,
+  ]);
+
+  const mlPreview = useMemo(() => {
+    if (activeTab === "upload" && report) {
+      return extractMlInsightsFromReport(report);
+    }
+    return predictPcosMlLocal({
+      patientAge: Number(patientAge) || 28,
+      lh: Number(lh) || 5.0,
+      fsh: Number(fsh) || 5.0,
+      freeTestosterone: Number(freeTestosterone) || 30.0,
+      fastingInsulin: Number(fastingInsulin) || 5.0,
+      fastingGlucose: Number(fastingGlucose) || 80.0,
+      vitaminD: Number(vitaminD) || 30.0,
+      cycleDay: Number(cycleDay) || 14,
+      hasFshrMut,
+      hasInsMut,
+    });
+  }, [
+    activeTab, report, patientAge, lh, fsh, freeTestosterone,
+    fastingInsulin, fastingGlucose, vitaminD, cycleDay, hasFshrMut, hasInsMut,
   ]);
 
   useEffect(() => {
@@ -629,6 +652,11 @@ function AnalyzePage() {
               {pathwayPreview.bottlenecks[0].mechanism}
             </p>
           )}
+        </section>
+
+        {/* Trained ML Clinical Dataset Prediction Preview */}
+        <section className="mt-6">
+          <MlModelInsightsCard insights={mlPreview} compact />
         </section>
       </div>
 
