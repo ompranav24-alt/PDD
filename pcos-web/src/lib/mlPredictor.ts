@@ -162,7 +162,7 @@ export function predictPcosMlLocal(input: MlInputFeatures): MlInsightsResult {
 }
 
 export function extractMlInsightsFromReport(report?: Report | null): MlInsightsResult {
-  if (report?.mlInsights) {
+  if (report?.mlInsights && report.mlInsights.metrics && Array.isArray(report.mlInsights.top_feature_contributions)) {
     return report.mlInsights;
   }
   const getHormone = (prefix: string, fallback: number) => {
